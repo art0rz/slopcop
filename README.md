@@ -8,16 +8,14 @@ Once published to npm, install and run with Node.js 22.22.1 or a supported newer
 
 ```sh
 npm install -g discord-provenance-detection
-export DISCORD_TOKEN='your-discord-bot-token'
-export OPENAI_API_KEY='your-openai-api-key'
-discord-provenance --config ./config.json
+discord-provenance
 ```
 
-Create `config.json`. An empty object uses defaults and watches all server channels the bot can access, including threads:
+First launch starts a terminal wizard when configuration or credentials are missing. It walks through creating a Discord bot, enabling Message Content Intent, creating an OpenAI API key, and joining a server. Token input is masked. The wizard creates `./config.json` with defaults; use `--config <path.json>` to select another path.
 
-```json
-{}
-```
+Run `discord-provenance --setup` to show the guide again. Existing credentials are reused. To replace a saved key, edit or remove the companion credentials file, or override it through the environment.
+
+The wizard asks before saving newly entered credentials to `<config-path>.credentials.json`. This is **plaintext**, written with owner-only permissions on POSIX systems; Windows access follows filesystem ACLs. Saving is off by default. If declined, entered credentials last only for the current run and must be supplied again next time. Credentials are separate from the settings JSON and must not be committed. Environment variables take precedence over saved credentials; environment-supplied secrets are never copied into the credentials file.
 
 Global installation uses compiled JavaScript and runtime dependencies; it needs neither pnpm nor development tools. The package has no install-time hooks.
 
@@ -28,23 +26,19 @@ Requires Node.js 22.22.1 or a supported newer LTS release and pnpm 11.19 (`npm i
 ```sh
 pnpm install
 pnpm hooks:install
-cp config.example.json config.json
-# Channel access is controlled through Discord permissions.
-export DISCORD_TOKEN='your-discord-bot-token'
-export OPENAI_API_KEY='your-openai-api-key'
 pnpm build
-pnpm start --config ./config.json
+pnpm start
 ```
 
-Alternatively, run `pnpm dev --config ./config.json`, or execute the compiled CLI directly with `node dist/cli.js --config ./config.json`. `--config` / `-c` is required; `--help` / `-h` prints usage. Paths are relative to your working directory. Invalid configuration or login failures exit nonzero. Environment variables must be set by your shell or process manager; `.env` files are not loaded automatically.
+Alternatively, run `pnpm dev --config ./config.json`, or execute the compiled CLI directly with `node dist/cli.js --config ./config.json`. `--config` / `-c` defaults to `./config.json`; `--help` / `-h` prints usage. Paths are relative to your working directory. Invalid configuration or login failures exit nonzero. Environment variables must be set by your shell or process manager; `.env` files are not loaded automatically.
 
 Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), enable **Message Content Intent**, and invite it with the bot scope. Grant View Channel, Send Messages, and Read Message History in watched channels; grant Send Messages in Threads for thread processing. The bot requests Guilds, GuildMessages, and MessageContent gateway intents. Discord requires Message Content access for attachment fields ([Discord documentation](https://docs.discord.com/developers/events/gateway)).
 
-The OpenAI organization must have access to the content provenance endpoint. A 404 is reported as unavailable access. Tokens are read from environment variables; do not put them in JSON or commit them.
+The OpenAI organization must have access to the content provenance endpoint. A 404 is reported as unavailable access. Tokens come from environment variables, the optional companion credentials file, or masked wizard input. Do not put tokens in the settings JSON.
 
 ## Configuration
 
-`config.example.json` documents all options. Unknown keys are rejected, and IDs must be strings.
+`config.example.json` documents all options. Unknown keys are rejected.
 
 | Field | Default | Purpose |
 | --- | --- | --- |
@@ -107,3 +101,7 @@ On startup, if the bot belongs to no servers, it prints an OAuth invite URL and 
 Set `"openInviteOnStartup": false` on headless hosts to print the URL without launching a browser. Existing server memberships skip this setup flow. Browser launch failures fall back to the printed URL. You still need to create the tokens, enable Message Content Intent in the Developer Portal, and control channel access through Discord permissions; the invite cannot do those steps.
 
 Channel selection is managed entirely through Discord permissions. The bot processes supported image attachments in every server channel and thread it can access. Restrict its View Channel permission to control where it operates, and grant Send Messages / Send Messages in Threads where it should reply. Remove `channelIds` and `includeThreads` from older config files; these settings are no longer accepted.
+
+## Unattended startup
+
+For services and containers, create the settings JSON in advance (an empty `{}` is valid), then supply `DISCORD_TOKEN` and `OPENAI_API_KEY` through the environment or previously saved credentials. Missing configuration or credentials produces a clear error without prompting when stdin/stdout are not terminals. `--setup` requires an interactive terminal. Ctrl+C cancels the wizard. The wizard collects credentials but does not validate OpenAI provenance access with an upload; that is checked when the first image is processed. Discord login validates the bot token after setup.

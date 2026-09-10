@@ -26,9 +26,3 @@ export async function loadConfig(path: string): Promise<Config> {
   }
   return result.data;
 }
-
-export function readSecret(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Required environment variable ${name} is empty or missing.`);
-  return value;
-}

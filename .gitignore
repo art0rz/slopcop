@@ -7,3 +7,5 @@ coverage/
 config.json
 .idea/
 *.tgz
+*.credentials.json
+*.credentials.json.*.tmp
