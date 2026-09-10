@@ -1,4 +1,5 @@
 {
+  "mentionAuthor": false,
   "deleteOnDetected": false,
   "replyMode": "channel",
   "detectedMessage": "🔎 This image contains a supported OpenAI provenance signal.",

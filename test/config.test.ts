@@ -18,3 +18,9 @@ it('validates result message types and Discord message length', () => {
   expect(configSchema.safeParse({ detectedMessage: 'x'.repeat(2001) }).success).toBe(false);
   expect(configSchema.safeParse({ notDetectedMessage: false }).success).toBe(false);
 });
+
+it('keeps author notifications opt-in and validates the setting', () => {
+  expect(configSchema.parse({}).mentionAuthor).toBe(false);
+  expect(configSchema.parse({ mentionAuthor: true }).mentionAuthor).toBe(true);
+  expect(configSchema.safeParse({ mentionAuthor: 'true' }).success).toBe(false);
+});
