@@ -49,6 +49,7 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | Field | Default | Purpose |
 | --- | --- | --- |
 | `channelIds` | Required | Nonempty list of exact channel IDs |
+| `debugMessages` | `false` | Log incoming message metadata and filtering reasons for troubleshooting |
 | `includeThreads` | `false` | Also watch accessible threads/posts whose parent channel is listed |
 | `discordTokenEnv` | `DISCORD_TOKEN` | Environment variable containing the bot token |
 | `openaiApiKeyEnv` | `OPENAI_API_KEY` | Environment variable containing the API key |
@@ -98,3 +99,5 @@ discord-provenance --help
 ## Logging
 
 The terminal logs each supported image when its queued processing starts, followed by a successful provenance check, a download failure, a provenance failure, or a size-limit skip. These events are JSON lines with a timestamp, message/channel IDs, attachment name, and size. Successful checks include each signal's outcome; `not_detected` is a successful check, not an error. Completion events include elapsed milliseconds, including download time. Failure reasons are summarized without raw API errors, credentials, or attachment URLs. Existing connection and queue messages remain plain text.
+
+If no image events appear, set `"debugMessages": true` in your config and restart. Startup reports joined servers and exact configured channel IDs. Diagnostic events show every received message's IDs, attachment counts, and skip reason, including messages outside configured channels; they do not log message text or URLs. Test with a new PNG/JPEG/WebP upload after connection. Link previews and existing messages are not processed. If no diagnostic event appears, verify the bot was invited, channel permissions allow View Channel, and Message Content Intent is enabled. For threads, configure the thread ID directly or enable `includeThreads` on the parent channel.

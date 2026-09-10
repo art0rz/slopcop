@@ -73,15 +73,32 @@ export function createBot(config: Config, check: Checker): Client {
   });
   const handle = createMessageHandler(config, check);
   const queue = new WorkQueue(config.concurrency, config.maxQueueSize, () => console.error('Message processing failed; check Discord permissions and connectivity.'));
-  client.once(Events.ClientReady, (ready) => console.info(`Connected as ${ready.user.tag}; watching ${config.channelIds.length} configured channel(s).`));
+  client.once(Events.ClientReady, (ready) => {
+    console.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); configured channels: ${config.channelIds.join(', ')}; includeThreads=${String(config.includeThreads)}; debugMessages=${String(config.debugMessages)}.`);
+    if (ready.guilds.cache.size === 0) {
+      console.warn('The bot has not joined any servers. Invite it using the bot scope before testing channel messages.');
+    }
+  });
   client.on(Events.Error, () => console.error('Discord client error; check connectivity and bot configuration.'));
   client.on(Events.MessageCreate, (message: Message) => {
-    if (message.author.bot || !message.inGuild()) return;
     const isThread = message.channel.isThread();
     const parentId = isThread ? message.channel.parentId : null;
-    if (!config.channelIds.includes(message.channelId) && !(config.includeThreads && parentId && config.channelIds.includes(parentId))) return;
+    const matchesChannel = config.channelIds.includes(message.channelId) || Boolean(config.includeThreads && parentId && config.channelIds.includes(parentId));
     const attachments = [...message.attachments.values()].filter((attachment) => imageType(attachment));
-    if (!attachments.length) return;
+    const skipReason = message.author.bot ? 'bot_author'
+      : !message.inGuild() ? 'not_guild_message'
+      : !matchesChannel ? 'channel_not_configured'
+      : !attachments.length ? 'no_supported_image_attachments'
+      : null;
+    if (config.debugMessages) {
+      console.info(JSON.stringify({
+        timestamp: new Date().toISOString(), event: 'discord_message_received',
+        messageId: message.id, channelId: message.channelId, parentId,
+        attachmentCount: message.attachments.size, supportedImageCount: attachments.length,
+        skipReason,
+      }));
+    }
+    if (skipReason) return;
     const accepted = queue.add(() => handle({
       messageId: message.id, channelId: message.channelId, parentId, isThread, isGuild: true, isBot: false, attachments,
       reply: async (content) => { await message.reply({ content, allowedMentions: { parse: [], repliedUser: false }, failIfNotExists: false }); },
