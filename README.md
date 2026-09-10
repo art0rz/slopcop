@@ -60,7 +60,7 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 
 ## Behavior
 
-- Checks PNG, JPEG, and WebP attachments on new messages; ignores bots, DMs, unsupported formats, arbitrary links, and embed previews. It does not backfill history or process message edits.
+- Checks PNG, JPEG, and WebP attachments on new messages; accepts messages from users, other bots, and webhooks; ignores its own messages, DMs, unsupported formats, arbitrary links, and embed previews. It does not backfill history or process message edits.
 - Downloads original attachment URLs without resizing or conversion, preserving available provenance data. Only HTTPS Discord attachment hosts are permitted; redirects are rejected. Both declared and actual downloaded size are bounded.
 - Sends one multipart upload per image to `/v1/content_provenance_checks` using the official OpenAI SDK. Each signal is displayed independently, with metadata when present. No model setting is required.
 - Replies in the source channel without pinging users. An image failure does not prevent subsequent attachments from being checked. SDK transient-error retries are capped at two; errors are summarized without logging keys or full API responses.

@@ -14,7 +14,7 @@ export interface IncomingMessage {
   parentId: string | null;
   isThread: boolean;
   isGuild: boolean;
-  isBot: boolean;
+  isOwnMessage: boolean;
   attachments: ImageAttachment[];
   reply: (content: string) => Promise<void>;
 }
@@ -22,7 +22,7 @@ export type Checker = (bytes: Uint8Array, name: string, type: string) => Promise
 
 export function createMessageHandler(config: Config, check: Checker, download = downloadImage) {
   return async (message: IncomingMessage): Promise<void> => {
-    if (message.isBot || !message.isGuild) return;
+    if (message.isOwnMessage || !message.isGuild) return;
     for (const attachment of message.attachments) {
       const type = imageType(attachment);
       if (!type) continue;
@@ -84,7 +84,7 @@ export function createBot(config: Config, check: Checker): Client {
     const isThread = message.channel.isThread();
     const parentId = isThread ? message.channel.parentId : null;
     const attachments = [...message.attachments.values()].filter((attachment) => imageType(attachment));
-    const skipReason = message.author.bot ? 'bot_author'
+    const skipReason = message.author.id === client.user?.id ? 'own_message'
       : !message.inGuild() ? 'not_guild_message'
       : !attachments.length ? 'no_supported_image_attachments'
       : null;
@@ -98,7 +98,7 @@ export function createBot(config: Config, check: Checker): Client {
     }
     if (skipReason) return;
     const accepted = queue.add(() => handle({
-      messageId: message.id, channelId: message.channelId, parentId, isThread, isGuild: true, isBot: false, attachments,
+      messageId: message.id, channelId: message.channelId, parentId, isThread, isGuild: true, isOwnMessage: false, attachments,
       reply: async (content) => { await message.reply({ content, allowedMentions: { parse: [], repliedUser: false }, failIfNotExists: false }); },
     }));
     if (!accepted) console.warn(`Queue full; skipped message ${message.id}.`);

@@ -13,14 +13,14 @@ const result = resultSchema.parse({ object: 'content_provenance_check', created_
 ] });
 const attachment = { name: 'image.png', contentType: 'image/png', size: 3, url: 'https://cdn.discordapp.com/attachments/1/2/image.png' };
 function message(overrides: Partial<IncomingMessage> = {}): IncomingMessage {
-  return { channelId, parentId: null, isThread: false, isGuild: true, isBot: false, attachments: [attachment], reply: vi.fn<IncomingMessage['reply']>().mockResolvedValue(undefined), ...overrides };
+  return { channelId, parentId: null, isThread: false, isGuild: true, isOwnMessage: false, attachments: [attachment], reply: vi.fn<IncomingMessage['reply']>().mockResolvedValue(undefined), ...overrides };
 }
 
-  it('filters bots and DMs', async () => {
+  it('filters only own messages and DMs', async () => {
     const check = vi.fn().mockResolvedValue(result);
     const download = vi.fn().mockResolvedValue(new Uint8Array(3));
     const handle = createMessageHandler(config, check, download);
-    for (const overrides of [{ isBot: true }, { isGuild: false }]) await handle(message(overrides));
+    for (const overrides of [{ isOwnMessage: true }, { isGuild: false }]) await handle(message(overrides));
     expect(download).not.toHaveBeenCalled();
     expect(check).not.toHaveBeenCalled();
   });
@@ -92,7 +92,7 @@ it('processes accessible channels and threads without channel configuration', as
   await handle(message({ channelId: 'another-channel' }));
   await handle(message({ channelId: 'thread', parentId: 'another-channel', isThread: true }));
   expect(check).toHaveBeenCalledTimes(2);
-  await handle(message({ isBot: true }));
+  await handle(message({ isOwnMessage: true }));
   await handle(message({ isGuild: false }));
   expect(check).toHaveBeenCalledTimes(2);
 });
