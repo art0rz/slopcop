@@ -94,3 +94,7 @@ npm pack
 npm install -g ./discord-provenance-detection-0.1.0.tgz
 discord-provenance --help
 ```
+
+## Logging
+
+The terminal logs each supported image when its queued processing starts, followed by a successful provenance check, a download failure, a provenance failure, or a size-limit skip. These events are JSON lines with a timestamp, message/channel IDs, attachment name, and size. Successful checks include each signal's outcome; `not_detected` is a successful check, not an error. Completion events include elapsed milliseconds, including download time. Failure reasons are summarized without raw API errors, credentials, or attachment URLs. Existing connection and queue messages remain plain text.

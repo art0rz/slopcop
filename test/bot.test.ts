@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { configSchema } from '../src/config.js';
 import { createMessageHandler } from '../src/bot.js';
 import type { IncomingMessage } from '../src/bot.js';
@@ -55,4 +55,33 @@ it('bounds concurrency and backlog and recovers after failed work', async () => 
   expect(onError).toHaveBeenCalledTimes(1);
   queue.close();
   expect(queue.add(next)).toBe(false);
+});
+
+ beforeEach(() => {
+  vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => vi.restoreAllMocks());
+
+it('logs receipt and successful checks with independent signal outcomes', async () => {
+  await createMessageHandler(config, vi.fn().mockResolvedValue(result), vi.fn().mockResolvedValue(new Uint8Array(3)))(message({ messageId: 'message-1' }));
+  expect(console.info).toHaveBeenCalledWith(expect.stringContaining('"event":"image_received"'));
+  expect(console.info).toHaveBeenCalledWith(expect.stringContaining('"event":"provenance_check_succeeded"'));
+  expect(console.info).toHaveBeenCalledWith(expect.stringContaining('"messageId":"message-1"'));
+  expect(console.info).toHaveBeenCalledWith(expect.stringContaining('"outcome":"not_detected"'));
+  expect(console.error).not.toHaveBeenCalled();
+});
+
+it('distinguishes download and provenance failures without logging raw errors', async () => {
+  const check = vi.fn().mockRejectedValue(new Error('sensitive-error-data'));
+  await createMessageHandler(config, check, vi.fn().mockRejectedValue(new Error('signed-url-secret')))(message());
+  expect(check).not.toHaveBeenCalled();
+  expect(console.error).toHaveBeenCalledWith(expect.stringContaining('"event":"image_download_failed"'));
+  await createMessageHandler(config, check, vi.fn().mockResolvedValue(new Uint8Array(3)))(message());
+  expect(console.error).toHaveBeenCalledWith(expect.stringContaining('"event":"provenance_check_failed"'));
+  const logs = JSON.stringify(vi.mocked(console.error).mock.calls);
+  expect(logs).not.toContain('sensitive-error-data');
+  expect(logs).not.toContain('signed-url-secret');
+  expect(console.info).not.toHaveBeenCalledWith(expect.stringContaining('"event":"provenance_check_succeeded"'));
 });

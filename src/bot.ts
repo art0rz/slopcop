@@ -8,6 +8,7 @@ import type { ProvenanceResult } from './provenance.js';
 import { WorkQueue } from './queue.js';
 
 export interface IncomingMessage {
+  messageId?: string;
   channelId: string;
   parentId: string | null;
   isThread: boolean;
@@ -26,15 +27,38 @@ export function createMessageHandler(config: Config, check: Checker, download = 
     for (const attachment of message.attachments) {
       const type = imageType(attachment);
       if (!type) continue;
+      const context = {
+        messageId: message.messageId,
+        channelId: message.channelId,
+        attachment: attachment.name,
+        sizeBytes: attachment.size,
+      };
+      const log = (event: string, details: object = {}): string => JSON.stringify({
+        timestamp: new Date().toISOString(), event, ...context, ...details,
+      });
+      console.info(log('image_received'));
       let content: string;
       if (attachment.size > config.maxImageBytes) {
         content = 'Image skipped: it exceeds the configured file size limit.';
+        console.warn(log('image_skipped', { reason: 'size_limit' }));
       } else {
+        let stage = 'download';
+        const startedAt = Date.now();
         try {
           const bytes = await download(attachment, config.maxImageBytes, config.requestTimeoutMs);
-          content = formatResult(attachment.name, await check(bytes, attachment.name, type));
+          stage = 'provenance';
+          const result = await check(bytes, attachment.name, type);
+          console.info(log('provenance_check_succeeded', {
+            durationMs: Date.now() - startedAt,
+            signals: result.results.map(({ type, outcome }) => ({ type, outcome })),
+          }));
+          content = formatResult(attachment.name, result);
         } catch (error) {
           content = describeFailure(error);
+          console.error(log(stage === 'download' ? 'image_download_failed' : 'provenance_check_failed', {
+            durationMs: Date.now() - startedAt,
+            reason: content,
+          }));
         }
       }
       await message.reply(content);
@@ -59,7 +83,7 @@ export function createBot(config: Config, check: Checker): Client {
     const attachments = [...message.attachments.values()].filter((attachment) => imageType(attachment));
     if (!attachments.length) return;
     const accepted = queue.add(() => handle({
-      channelId: message.channelId, parentId, isThread, isGuild: true, isBot: false, attachments,
+      messageId: message.id, channelId: message.channelId, parentId, isThread, isGuild: true, isBot: false, attachments,
       reply: async (content) => { await message.reply({ content, allowedMentions: { parse: [], repliedUser: false }, failIfNotExists: false }); },
     }));
     if (!accepted) console.warn(`Queue full; skipped message ${message.id}.`);
