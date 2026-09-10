@@ -16,6 +16,7 @@ export interface IncomingMessage {
   isGuild: boolean;
   isOwnMessage: boolean;
   attachments: ImageAttachment[];
+  deleteOriginal: () => Promise<void>;
   reply: (content: string) => Promise<void>;
   directMessage: ((content: string) => Promise<void>) | null;
 }
@@ -24,6 +25,7 @@ export type Checker = (bytes: Uint8Array, name: string, type: string) => Promise
 export function createMessageHandler(config: Config, check: Checker, download = downloadImage) {
   return async (message: IncomingMessage): Promise<void> => {
     if (message.isOwnMessage || !message.isGuild) return;
+    let detected = false;
     for (const attachment of message.attachments) {
       const type = imageType(attachment);
       if (!type) continue;
@@ -52,7 +54,9 @@ export function createMessageHandler(config: Config, check: Checker, download = 
             durationMs: Date.now() - startedAt,
             signals: result.results.map(({ type, outcome }) => ({ type, outcome })),
           }));
-          content = result.results.some((signal) => signal.outcome === 'detected')
+          const imageDetected = result.results.some((signal) => signal.outcome === 'detected');
+          detected ||= imageDetected;
+          content = imageDetected
             ? config.detectedMessage
             : config.notDetectedMessage;
         } catch (error) {
@@ -75,7 +79,20 @@ export function createMessageHandler(config: Config, check: Checker, download = 
           console.warn(log('reply_failed', { reason: 'Could not deliver DM; the recipient may block direct messages.', destination: 'dm' }));
         }
       } else {
-        await message.reply(content);
+        try {
+          await message.reply(content);
+        } catch {
+          console.warn(log('reply_failed', { reason: 'Could not deliver channel reply.', destination: 'channel' }));
+        }
+      }
+    }
+    if (config.deleteOnDetected && detected) {
+      const context = { timestamp: new Date().toISOString(), messageId: message.messageId, channelId: message.channelId };
+      try {
+        await message.deleteOriginal();
+        console.info(JSON.stringify({ ...context, event: 'original_message_deleted' }));
+      } catch {
+        console.warn(JSON.stringify({ ...context, event: 'original_message_delete_failed', reason: 'Could not delete original message. Check Manage Messages permission; the message may already be deleted.' }));
       }
     }
   };
@@ -90,7 +107,7 @@ export function createBot(config: Config, check: Checker): Client {
   const queue = new WorkQueue(config.concurrency, config.maxQueueSize, () => console.error('Message processing failed; check Discord permissions and connectivity.'));
   client.once(Events.ClientReady, (ready) => {
     console.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); watching all accessible server channels and threads; debugMessages=${String(config.debugMessages)}.`);
-    void offerInvite(ready.application.id, ready.guilds.cache.size === 0 && config.openInviteOnStartup);
+    void offerInvite(ready.application.id, ready.guilds.cache.size === 0 && config.openInviteOnStartup, undefined, config.deleteOnDetected);
   });
   client.on(Events.GuildCreate, (guild) => console.info(`Joined server ${guild.id}; ready to receive messages in accessible channels.`));
   client.on(Events.Error, () => console.error('Discord client error; check connectivity and bot configuration.'));
@@ -113,6 +130,7 @@ export function createBot(config: Config, check: Checker): Client {
     if (skipReason) return;
     const accepted = queue.add(() => handle({
       messageId: message.id, channelId: message.channelId, parentId, isThread, isGuild: true, isOwnMessage: false, attachments,
+      deleteOriginal: async () => { await message.delete(); },
       directMessage: message.author.bot || message.webhookId ? null : async (content) => {
         await message.author.send({ content, allowedMentions: { parse: [] } });
       },

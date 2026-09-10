@@ -13,7 +13,7 @@ const result = resultSchema.parse({ object: 'content_provenance_check', created_
 ] });
 const attachment = { name: 'image.png', contentType: 'image/png', size: 3, url: 'https://cdn.discordapp.com/attachments/1/2/image.png' };
 function message(overrides: Partial<IncomingMessage> = {}): IncomingMessage {
-  return { channelId, parentId: null, isThread: false, isGuild: true, isOwnMessage: false, attachments: [attachment], directMessage: vi.fn<NonNullable<IncomingMessage['directMessage']>>().mockResolvedValue(undefined), reply: vi.fn<IncomingMessage['reply']>().mockResolvedValue(undefined), ...overrides };
+  return { channelId, parentId: null, isThread: false, isGuild: true, isOwnMessage: false, attachments: [attachment], deleteOriginal: vi.fn<IncomingMessage['deleteOriginal']>().mockResolvedValue(undefined), directMessage: vi.fn<NonNullable<IncomingMessage['directMessage']>>().mockResolvedValue(undefined), reply: vi.fn<IncomingMessage['reply']>().mockResolvedValue(undefined), ...overrides };
 }
 
   it('filters only own messages and DMs', async () => {
@@ -160,4 +160,32 @@ it('keeps channel replies as the default without sending DMs', async () => {
   await createMessageHandler(config, vi.fn().mockResolvedValue(result), vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
   expect(input.reply).toHaveBeenCalledTimes(1);
   expect(input.directMessage).not.toHaveBeenCalled();
+});
+
+it('deletes once after checking all images, even with replies suppressed', async () => {
+  const input = message({ attachments: [attachment, attachment] });
+  const check = vi.fn().mockResolvedValue(result);
+  await createMessageHandler(configSchema.parse({ deleteOnDetected: true, detectedMessage: null }), check, vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(input.deleteOriginal).toHaveBeenCalledTimes(1);
+  expect(input.reply).not.toHaveBeenCalled();
+  expect(vi.mocked(input.deleteOriginal).mock.invocationCallOrder[0]).toBeGreaterThan(check.mock.invocationCallOrder[1] ?? 0);
+});
+
+it('never deletes by default or for negative, failed, or skipped checks', async () => {
+  const download = vi.fn().mockResolvedValue(new Uint8Array(3));
+  const normal = message();
+  await createMessageHandler(config, vi.fn().mockResolvedValue(result), download)(normal);
+  expect(normal.deleteOriginal).not.toHaveBeenCalled();
+  const noSignals = { ...result, results: result.results.map((signal) => ({ ...signal, outcome: 'not_detected' as const })) };
+  const input = message({ attachments: [attachment, attachment, { ...attachment, size: config.maxImageBytes + 1 }] });
+  await createMessageHandler(configSchema.parse({ deleteOnDetected: true }), vi.fn().mockResolvedValueOnce(noSignals).mockRejectedValueOnce(new Error('failure')), download)(input);
+  expect(input.deleteOriginal).not.toHaveBeenCalled();
+});
+
+it.each(['channel', 'dm'] as const)('still deletes when %s delivery fails and handles deletion failure', async (replyMode) => {
+  const input = message({ reply: vi.fn().mockRejectedValue(new Error('blocked')), directMessage: vi.fn().mockRejectedValue(new Error('blocked')), deleteOriginal: vi.fn().mockRejectedValue(new Error('missing permission')) });
+  await expect(createMessageHandler(configSchema.parse({ deleteOnDetected: true, replyMode }), vi.fn().mockResolvedValue(result), vi.fn().mockResolvedValue(new Uint8Array(3)))(input)).resolves.toBeUndefined();
+  expect(input.deleteOriginal).toHaveBeenCalledTimes(1);
+  expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('original_message_delete_failed'));
 });

@@ -4,9 +4,10 @@ import { PermissionFlagsBits } from 'discord.js';
 
 const execFileAsync = promisify(execFile);
 
-export function createInviteUrl(applicationId: string): string {
-  const permissions = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages
+export function createInviteUrl(applicationId: string, deleteOnDetected = false): string {
+  let permissions = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages
     | PermissionFlagsBits.ReadMessageHistory | PermissionFlagsBits.SendMessagesInThreads;
+  if (deleteOnDetected) permissions |= PermissionFlagsBits.ManageMessages;
   const url = new URL('https://discord.com/oauth2/authorize');
   url.search = new URLSearchParams({
     client_id: applicationId, scope: 'bot', permissions: permissions.toString(), integration_type: '0',
@@ -20,8 +21,8 @@ async function openBrowser(url: string): Promise<void> {
   await execFileAsync(command, args, { timeout: 10_000, windowsHide: true });
 }
 
-export async function offerInvite(applicationId: string, openAutomatically: boolean, opener = openBrowser): Promise<void> {
-  const url = createInviteUrl(applicationId);
+export async function offerInvite(applicationId: string, openAutomatically: boolean, opener = openBrowser, deleteOnDetected = false): Promise<void> {
+  const url = createInviteUrl(applicationId, deleteOnDetected);
   console.info(`Add this bot to a server (reuse this link for additional servers): ${url}`);
   console.info('Open the link, choose a server you manage, and authorize the bot. Repeat for each additional server; no restart is needed.');
   if (!openAutomatically) return;

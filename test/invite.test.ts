@@ -33,3 +33,10 @@ it('supports headless operation and recovers from browser launch failures', asyn
   await expect(offerInvite('123456789012345678', true, opener)).resolves.toBeUndefined();
   expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Open the invite URL above manually'));
 });
+
+it('requests Manage Messages only when deletion is enabled', () => {
+  const standard = BigInt(new URL(createInviteUrl('123')).searchParams.get('permissions') ?? '0');
+  const deletion = BigInt(new URL(createInviteUrl('123', true)).searchParams.get('permissions') ?? '0');
+  expect(standard & PermissionFlagsBits.ManageMessages).toBe(0n);
+  expect(deletion).toBe(standard | PermissionFlagsBits.ManageMessages);
+});

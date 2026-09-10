@@ -43,6 +43,7 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | Field | Default | Purpose |
 | --- | --- | --- |
 | `openInviteOnStartup` | `true` | Open the server invite in your browser when the bot has joined no servers; the URL is always printed |
+| `deleteOnDetected` | `false` | Delete the entire source message if any image has a detected signal; requires Manage Messages |
 | `replyMode` | `channel` | Use `dm` to send messages privately to the image author instead of replying in the channel |
 | `detectedMessage` | OpenAI signal detected message | Reply if any signal is detected; `null` or empty disables it |
 | `notDetectedMessage` | No signals found message | Reply if no signal is detected; `null` or empty disables it |
@@ -129,3 +130,9 @@ Messages replace the previous technical result report, support Discord Markdown,
 Set `"replyMode": "dm"` to send result messages directly to the user who uploaded the image. The default, `"channel"`, preserves public replies. This applies to result messages, download/API failures, and size-limit skips. Null/empty result messages remain suppressed.
 
 The bot never falls back to a channel reply when a DM fails. It logs the delivery failure and continues processing subsequent images. Images from bots or webhooks are still checked and logged, but DM delivery is skipped because there is no human author to contact. Recipient privacy settings can prevent DM delivery. Restart after changing this setting.
+
+## Delete detected posts
+
+Set `"deleteOnDetected": true` to delete the original Discord message if either C2PA or SynthID reports `detected` for any of its images. The default is `false`. This deletes the **entire message**, including text and other attachments, and applies to other bots and webhooks too. All supported attachments are checked and configured replies are attempted before one deletion attempt per message. Not-detected results, failed checks, and size skips do not themselves trigger deletion.
+
+Grant the bot **Manage Messages** in monitored channels. With this option enabled, the startup invite URL requests that additional permission; existing installations can use the URL again or update the bot role/channel permissions. Deletion failures are logged without crashing processing. Deletion is independent of result-message suppression and DM/reply failures. Set `"replyMode": "dm"` for private notifications; privacy settings may prevent delivery even though the post is deleted.
