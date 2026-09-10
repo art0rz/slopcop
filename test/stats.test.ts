@@ -10,11 +10,13 @@ it('persists isolated server counters across restarts without event history', ()
   try {
     const path = join(directory, 'stats.json');
     const stats = new Stats(path, 'config.json');
+    stats.receiveDm();
     stats.increment('123', 'imagesReceived');
     stats.increment('123', 'imagesReceived');
     stats.increment('456', 'checksFailed');
     const restored = new Stats(path, 'config.json');
     expect(restored.get('123').imagesReceived).toBe(2);
+    expect(restored.dmsReceived).toBe(1);
     expect(restored.get('456').imagesReceived).toBe(0);
     expect(restored.get('456').checksFailed).toBe(1);
     expect(readFileSync(path, 'utf8')).not.toContain('messageId');

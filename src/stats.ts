@@ -13,12 +13,12 @@ const countersSchema = z.strictObject({
   synthidDetections: counter, downloadsFailed: counter, imagesSkipped: counter,
   messagesDeleted: counter, deletionFailures: counter,
 });
-const schema = z.strictObject({ version: z.literal(1), servers: z.record(z.string().regex(/^\d+$/), countersSchema) });
+const schema = z.strictObject({ version: z.literal(1), dmsReceived: counter.default(0), servers: z.record(z.string().regex(/^\d+$/), countersSchema) });
 export type Counters = z.infer<typeof countersSchema>;
 const empty = (): Counters => ({ imagesReceived: 0, checksSucceeded: 0, checksFailed: 0, imagesDetected: 0, imagesNotDetected: 0, c2paDetections: 0, synthidDetections: 0, downloadsFailed: 0, imagesSkipped: 0, messagesDeleted: 0, deletionFailures: 0 });
 
 export class Stats {
-  private data: z.infer<typeof schema> = { version: 1, servers: {} };
+  private data: z.infer<typeof schema> = { version: 1, dmsReceived: 0, servers: {} };
   private readonly path: string | null;
   constructor(file: string | null, configPath: string, private readonly logger: Logger = console) {
     this.path = file ? resolve(dirname(resolve(configPath)), file) : null;
@@ -28,6 +28,11 @@ export class Stats {
         this.save();
       } catch { throw new Error('Cannot load or save statsFile. Check its format, path, and permissions.'); }
     }
+  }
+  get dmsReceived(): number { return this.data.dmsReceived; }
+  receiveDm(): void {
+    this.data.dmsReceived++;
+    try { this.save(); } catch { this.logger.error('Could not save statistics; counters remain available in memory.'); }
   }
   get(serverId: string): Counters { return { ...(this.data.servers[serverId] ?? empty()) }; }
   increment(serverId: string | undefined, key: keyof Counters): void {
@@ -68,6 +73,7 @@ export async function reportStats(guilds: Iterable<Guild>, userId: string, stats
       );
     }
     rows.push(
+      ['DMs received (bot total):', String(stats.dmsReceived)],
       ['Server:', guild.id],
       ['Images received:', String(c.imagesReceived)],
       ['Checks succeeded / failed:', `${c.checksSucceeded} / ${c.checksFailed}`],

@@ -132,6 +132,7 @@ export function createBot(config: Config, check: Checker, logger: Logger = conso
   client.on(Events.MessageCreate, (message: Message) => {
     if (!message.inGuild()) {
       if (message.author.bot) return;
+      stats.receiveDm();
       void (async () => {
         const send = (content: string) => message.reply({ content, allowedMentions: { parse: [], repliedUser: false } });
         await send(`Hello! I am a bot that checks server images for supported OpenAI provenance signals and takes the moderation actions configured by the server operator. I’m online and operational.`);

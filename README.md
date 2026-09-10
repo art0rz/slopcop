@@ -180,4 +180,6 @@ Set `"statsFile": "stats.json"` to persist cumulative per-server counters. Paths
 
 Counters track images received, checks succeeded/failed, images detected/not detected, C2PA/SynthID detections, downloads failed, images skipped for size, and messages deleted/deletion failures. Received images are supported attachments whose queued processing begins; queue drops and unsupported formats are excluded. Both signals can count for one image, but that image counts only once as detected. Failed checks do not count as not detected. Deletions count whole messages, once per attempt.
 
+Human DMs received are counted globally (DMs do not belong to a server), including the current request, and shown only in authorized reports. Bot-authored DMs are excluded. Existing stats files start this counter at zero.
+
 The file contains server IDs and numbers only, with a schema version. It is atomically replaced after each update, including during shutdown while active requests finish. No content or user IDs are stored. Use one bot process per stats file. Invalid existing files prevent startup rather than resetting totals; runtime write errors retain counters in memory and are logged. Synchronous writes favor durability over throughput.
