@@ -13,9 +13,9 @@ discord-provenance
 
 First launch starts a terminal wizard when configuration or credentials are missing. It walks through creating a Discord bot, enabling Message Content Intent, creating an OpenAI API key, and joining a server. Token input is masked. The wizard creates `./config.json` with defaults; use `--config <path.json>` to select another path.
 
-Run `discord-provenance --setup` to show the guide again. Existing credentials are reused. To replace a saved key, edit or remove the companion credentials file, or override it through the environment.
+Run `discord-provenance --setup` to show the guide again. Existing credentials are reused. To replace a key, edit `discordToken` or `openaiApiKey` in your config, or clear that field and rerun setup.
 
-The wizard asks before saving newly entered credentials to `<config-path>.credentials.json`. This is **plaintext**, written with owner-only permissions on POSIX systems; Windows access follows filesystem ACLs. Saving is off by default. If declined, entered credentials last only for the current run and must be supplied again next time. Credentials are separate from the settings JSON and must not be committed. Environment variables take precedence over saved credentials; environment-supplied secrets are never copied into the credentials file.
+The wizard asks before saving newly entered credentials directly in your config. This is **plaintext**, written with owner-only permissions on POSIX systems; Windows access follows filesystem ACLs. Saving is offered by default. If declined, entered credentials last only for the current run. Do not share or commit your config. `config.json` and `.config.json` are ignored by Git; if you use a custom filename, exclude it yourself. The published package contains only the example config, not your local settings.
 
 Global installation uses compiled JavaScript and runtime dependencies; it needs neither pnpm nor development tools. The package has no install-time hooks.
 
@@ -30,11 +30,11 @@ pnpm build
 pnpm start
 ```
 
-Alternatively, run `pnpm dev --config ./config.json`, or execute the compiled CLI directly with `node dist/cli.js --config ./config.json`. `--config` / `-c` defaults to `./config.json`; `--help` / `-h` prints usage. Paths are relative to your working directory. Invalid configuration or login failures exit nonzero. Environment variables must be set by your shell or process manager; `.env` files are not loaded automatically.
+Alternatively, run `pnpm dev --config ./config.json`, or execute the compiled CLI directly with `node dist/cli.js --config ./config.json`. `--config` / `-c` defaults to `./config.json`; `--help` / `-h` prints usage. Paths are relative to your working directory. Invalid configuration or login failures exit nonzero. Credentials are read directly from the config. Environment variables and `.env` files are not used for credentials.
 
 Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), enable **Message Content Intent**, and invite it with the bot scope. Grant View Channel, Send Messages, and Read Message History in watched channels; grant Send Messages in Threads for thread processing. The bot requests Guilds, GuildMessages, and MessageContent gateway intents. Discord requires Message Content access for attachment fields ([Discord documentation](https://docs.discord.com/developers/events/gateway)).
 
-The OpenAI organization must have access to the content provenance endpoint. A 404 is reported as unavailable access. Tokens come from environment variables, the optional companion credentials file, or masked wizard input. Do not put tokens in the settings JSON.
+The OpenAI organization must have access to the content provenance endpoint. A 404 is reported as unavailable access. Put the bot token in `discordToken` and the OpenAI key in `openaiApiKey`, or enter them through the masked setup wizard.
 
 ## Configuration
 
@@ -48,8 +48,8 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | `detectedMessage` | OpenAI signal detected message | Reply if any signal is detected; `null` or empty disables it |
 | `notDetectedMessage` | No signals found message | Reply if no signal is detected; `null` or empty disables it |
 | `debugMessages` | `false` | Log incoming message metadata and filtering reasons for troubleshooting |
-| `discordTokenEnv` | `DISCORD_TOKEN` | Environment variable containing the bot token |
-| `openaiApiKeyEnv` | `OPENAI_API_KEY` | Environment variable containing the API key |
+| `discordToken` | Omitted | Discord bot token; missing/empty starts setup in a terminal |
+| `openaiApiKey` | Omitted | OpenAI API key; missing/empty starts setup in a terminal |
 | `maxImageBytes` | `20971520` | Per-image byte limit; maximum 50 MiB |
 | `requestTimeoutMs` | `30000` | Download timeout and timeout per API attempt (1–300 seconds) |
 | `concurrency` | `2` | Maximum concurrent message-processing jobs (1–10) |
@@ -108,7 +108,7 @@ Channel selection is managed entirely through Discord permissions. The bot proce
 
 ## Unattended startup
 
-For services and containers, create the settings JSON in advance (an empty `{}` is valid), then supply `DISCORD_TOKEN` and `OPENAI_API_KEY` through the environment or previously saved credentials. Missing configuration or credentials produces a clear error without prompting when stdin/stdout are not terminals. `--setup` requires an interactive terminal. Ctrl+C cancels the wizard. The wizard collects credentials but does not validate OpenAI provenance access with an upload; that is checked when the first image is processed. Discord login validates the bot token after setup.
+For services and containers, create the JSON config with `discordToken` and `openaiApiKey` populated before starting. Missing configuration or credentials produces a clear error without prompting when stdin/stdout are not terminals. `--setup` requires an interactive terminal. Ctrl+C cancels the wizard. The wizard collects credentials but does not validate OpenAI provenance access with an upload; that is checked when the first image is processed. Discord login validates the bot token after setup.
 
 ## Result messages
 
@@ -152,3 +152,14 @@ Use `{author}` in either result message to insert an explicit uploader mention:
 Every occurrence is replaced in channel replies and DMs. Only the uploader can be pinged, and only when `{author}` is present. Other placeholders are left unchanged. Messages without the placeholder do not ping anyone. The mention remains visible after the original post is deleted. Config validation reserves space for expansion (up to 23 characters per occurrence), and delivery also checks Discord's 2,000-character limit. Null/empty messages remain suppressed.
 
 The `mentionAuthor` option has been removed. Remove it from existing configs and add `{author}` to the messages you want to mention the uploader in.
+
+## Credentials in the config
+
+```json
+{
+  "discordToken": "your-discord-bot-token",
+  "openaiApiKey": "your-openai-api-key"
+}
+```
+
+Replace the old `discordTokenEnv` and `openaiApiKeyEnv` settings with these fields containing the actual credentials. Existing companion `.credentials.json` files are no longer read; copy their values into the config if needed. The settings file is the single source of credentials.

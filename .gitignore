@@ -9,3 +9,6 @@ config.json
 *.tgz
 *.credentials.json
 *.credentials.json.*.tmp
+.config.json
+config.json.*.tmp
+.config.json.*.tmp
