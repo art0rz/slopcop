@@ -1,0 +1,76 @@
+import { Client, Events, GatewayIntentBits } from 'discord.js';
+import type { Message } from 'discord.js';
+import type { Config } from './config.js';
+import { downloadImage, imageType } from './download.js';
+import type { ImageAttachment } from './download.js';
+import { describeFailure, formatResult } from './provenance.js';
+import type { ProvenanceResult } from './provenance.js';
+import { WorkQueue } from './queue.js';
+
+export interface IncomingMessage {
+  channelId: string;
+  parentId: string | null;
+  isThread: boolean;
+  isGuild: boolean;
+  isBot: boolean;
+  attachments: ImageAttachment[];
+  reply: (content: string) => Promise<void>;
+}
+export type Checker = (bytes: Uint8Array, name: string, type: string) => Promise<ProvenanceResult>;
+
+export function createMessageHandler(config: Config, check: Checker, download = downloadImage) {
+  const channels = new Set(config.channelIds);
+  return async (message: IncomingMessage): Promise<void> => {
+    if (message.isBot || !message.isGuild) return;
+    if (!channels.has(message.channelId) && !(config.includeThreads && message.isThread && message.parentId && channels.has(message.parentId))) return;
+    for (const attachment of message.attachments) {
+      const type = imageType(attachment);
+      if (!type) continue;
+      let content: string;
+      if (attachment.size > config.maxImageBytes) {
+        content = 'Image skipped: it exceeds the configured file size limit.';
+      } else {
+        try {
+          const bytes = await download(attachment, config.maxImageBytes, config.requestTimeoutMs);
+          content = formatResult(attachment.name, await check(bytes, attachment.name, type));
+        } catch (error) {
+          content = describeFailure(error);
+        }
+      }
+      await message.reply(content);
+    }
+  };
+}
+
+export function createBot(config: Config, check: Checker): Client {
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+    allowedMentions: { parse: [], repliedUser: false },
+  });
+  const handle = createMessageHandler(config, check);
+  const queue = new WorkQueue(config.concurrency, config.maxQueueSize, () => console.error('Message processing failed; check Discord permissions and connectivity.'));
+  client.once(Events.ClientReady, (ready) => console.info(`Connected as ${ready.user.tag}; watching ${config.channelIds.length} configured channel(s).`));
+  client.on(Events.Error, () => console.error('Discord client error; check connectivity and bot configuration.'));
+  client.on(Events.MessageCreate, (message: Message) => {
+    if (message.author.bot || !message.inGuild()) return;
+    const isThread = message.channel.isThread();
+    const parentId = isThread ? message.channel.parentId : null;
+    if (!config.channelIds.includes(message.channelId) && !(config.includeThreads && parentId && config.channelIds.includes(parentId))) return;
+    const attachments = [...message.attachments.values()].filter((attachment) => imageType(attachment));
+    if (!attachments.length) return;
+    const accepted = queue.add(() => handle({
+      channelId: message.channelId, parentId, isThread, isGuild: true, isBot: false, attachments,
+      reply: async (content) => { await message.reply({ content, allowedMentions: { parse: [], repliedUser: false }, failIfNotExists: false }); },
+    }));
+    if (!accepted) console.warn(`Queue full; skipped message ${message.id}.`);
+  });
+  const shutdown = (): void => {
+    queue.close();
+    void client.destroy();
+    // Allow active requests to finish, but cap shutdown even during SDK retries.
+    setTimeout(() => process.exit(0), 10_000).unref();
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  return client;
+}
