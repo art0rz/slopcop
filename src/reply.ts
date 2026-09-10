@@ -1,9 +1,12 @@
 import type { MessageReplyOptions } from 'discord.js';
 
-export function createChannelReply(content: string, authorId: string, mentionAuthor: boolean): MessageReplyOptions {
+export function createChannelReply(template: string, authorId: string) {
+  const mentionsAuthor = template.includes('{author}');
+  const content = template.replaceAll('{author}', `<@${authorId}>`);
+  if (content.length > 2000) throw new Error('Reply exceeds 2000 characters after expanding {author}.');
   return {
-    content: mentionAuthor ? `<@${authorId}> ${content}` : content,
-    allowedMentions: { parse: [], users: mentionAuthor ? [authorId] : [], repliedUser: false },
+    content,
+    allowedMentions: { parse: [], users: mentionsAuthor ? [authorId] : [], repliedUser: false },
     failIfNotExists: false,
-  };
+  } satisfies MessageReplyOptions;
 }

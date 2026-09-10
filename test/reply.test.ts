@@ -2,22 +2,24 @@ import { expect, it } from 'vitest';
 import { createChannelReply } from '../src/reply.js';
 import { configSchema } from '../src/config.js';
 
-it('includes a persistent visible mention and only permits the author to be pinged', () => {
-  const reply = createChannelReply('Result @everyone <@999>', '123', true);
-  expect(reply.content).toBe('<@123> Result @everyone <@999>');
+it('expands author placeholders in place and only permits that author to be pinged', () => {
+  const reply = createChannelReply('Hello {author}! {author} @everyone <@999> {filename}', '123');
+  expect(reply.content).toBe('Hello <@123>! <@123> @everyone <@999> {filename}');
   expect(reply.allowedMentions).toEqual({ parse: [], users: ['123'], repliedUser: false });
   expect(reply.failIfNotExists).toBe(false);
 });
 
-it('leaves text unchanged and disables mentions by default', () => {
-  expect(createChannelReply('Result', '123', false)).toMatchObject({
-    content: 'Result', allowedMentions: { parse: [], users: [], repliedUser: false },
+it('leaves messages without placeholders unchanged with mentions disabled', () => {
+  expect(createChannelReply('Result <@123>', '123')).toMatchObject({
+    content: 'Result <@123>', allowedMentions: { parse: [], users: [], repliedUser: false },
   });
 });
 
-it('reserves space for mentions without silently truncating custom messages', () => {
-  expect(configSchema.safeParse({ mentionAuthor: true, detectedMessage: 'x'.repeat(1977) }).success).toBe(false);
-  const config = configSchema.parse({ mentionAuthor: true, detectedMessage: 'x'.repeat(1976) });
-  expect(createChannelReply(config.detectedMessage ?? '', '12345678901234567890', true).content?.length).toBe(2000);
-  expect(configSchema.safeParse({ mentionAuthor: true, replyMode: 'dm', detectedMessage: 'x'.repeat(2000) }).success).toBe(true);
+it('validates expanded length including repeated placeholders without truncation', () => {
+  expect(configSchema.safeParse({ detectedMessage: '{author}'.repeat(87) }).success).toBe(false);
+  const text = 'x'.repeat(1977) + '{author}';
+  expect(configSchema.safeParse({ detectedMessage: text }).success).toBe(true);
+  expect(createChannelReply(text, '12345678901234567890').content?.length).toBe(2000);
+  expect(configSchema.safeParse({ replyMode: 'dm', detectedMessage: text + 'x' }).success).toBe(false);
+  expect(() => createChannelReply(text + 'x', '12345678901234567890')).toThrow('exceeds 2000');
 });

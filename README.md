@@ -44,7 +44,6 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | --- | --- | --- |
 | `openInviteOnStartup` | `true` | Open the server invite in your browser when the bot has joined no servers; the URL is always printed |
 | `deleteOnDetected` | `false` | Delete the entire source message if any image has a detected signal; requires Manage Messages |
-| `mentionAuthor` | `false` | Notify the original author through channel replies; does not affect DMs |
 | `replyMode` | `channel` | Use `dm` to send messages privately to the image author instead of replying in the channel |
 | `detectedMessage` | OpenAI signal detected message | Reply if any signal is detected; `null` or empty disables it |
 | `notDetectedMessage` | No signals found message | Reply if no signal is detected; `null` or empty disables it |
@@ -124,7 +123,7 @@ Customize the entire reply for successful checks in your JSON config:
 
 If either C2PA or SynthID reports `detected`, the bot uses `detectedMessage`. Otherwise it uses `notDetectedMessage`. Omitted fields use the defaults in `config.example.json`. Set either field to `null`, `""`, or whitespace-only text to suppress that outcome's reply completely. Checks still run and results are logged. Each attachment is handled independently, even when an earlier reply is suppressed.
 
-Messages replace the previous technical result report, support Discord Markdown, and are limited to 2,000 characters. Mentions in message text remain disabled. Set `"mentionAuthor": true` to enable an explicit @mention for the original poster in channel mode. Download/API failures and size-limit skips still produce their existing error replies; they are not classified as not-detected results. Restart after editing the config.
+Messages replace the previous technical result report, support Discord Markdown, and are limited to 2,000 characters. Use `{author}` to mention the original poster wherever you want in the message. Other mentions remain disabled. Download/API failures and size-limit skips still produce their existing error replies; they are not classified as not-detected results. Restart after editing the config.
 
 ## Private results
 
@@ -138,4 +137,18 @@ Set `"deleteOnDetected": true` to delete the original Discord message if either 
 
 Grant the bot **Manage Messages** in monitored channels. With this option enabled, the startup invite URL requests that additional permission; existing installations can use the URL again or update the bot role/channel permissions. Deletion failures are logged without crashing processing. Deletion is independent of result-message suppression and DM/reply failures. Set `"replyMode": "dm"` for private notifications; privacy settings may prevent delivery even though the post is deleted.
 
-Set `"mentionAuthor": true` to notify the original poster when replying in a channel. This prefixes the reply text with an explicit author mention, which remains visible after the original message is deleted; no placeholder or user ID is needed in the configured message. In channel mode with this setting enabled, custom messages are limited to 1,976 characters to leave room for the mention. Other user mentions, role mentions, and `@everyone` remain disabled. The default is `false`, and DM delivery is unaffected.
+
+## Author placeholder
+
+Use `{author}` in either result message to insert an explicit uploader mention:
+
+```json
+{
+  "detectedMessage": "{author}, 🔎 This image contains a supported OpenAI provenance signal.",
+  "notDetectedMessage": null
+}
+```
+
+Every occurrence is replaced in channel replies and DMs. Only the uploader can be pinged, and only when `{author}` is present. Other placeholders are left unchanged. Messages without the placeholder do not ping anyone. The mention remains visible after the original post is deleted. Config validation reserves space for expansion (up to 23 characters per occurrence), and delivery also checks Discord's 2,000-character limit. Null/empty messages remain suppressed.
+
+The `mentionAuthor` option has been removed. Remove it from existing configs and add `{author}` to the messages you want to mention the uploader in.

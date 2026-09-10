@@ -19,8 +19,6 @@ it('validates result message types and Discord message length', () => {
   expect(configSchema.safeParse({ notDetectedMessage: false }).success).toBe(false);
 });
 
-it('keeps author notifications opt-in and validates the setting', () => {
-  expect(configSchema.parse({}).mentionAuthor).toBe(false);
-  expect(configSchema.parse({ mentionAuthor: true }).mentionAuthor).toBe(true);
-  expect(configSchema.safeParse({ mentionAuthor: 'true' }).success).toBe(false);
+it('rejects the retired mentionAuthor option', () => {
+  expect(configSchema.safeParse({ mentionAuthor: true }).success).toBe(false);
 });

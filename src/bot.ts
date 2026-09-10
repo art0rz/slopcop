@@ -133,9 +133,10 @@ export function createBot(config: Config, check: Checker): Client {
       messageId: message.id, channelId: message.channelId, parentId, isThread, isGuild: true, isOwnMessage: false, attachments,
       deleteOriginal: async () => { await message.delete(); },
       directMessage: message.author.bot || message.webhookId ? null : async (content) => {
-        await message.author.send({ content, allowedMentions: { parse: [] } });
+        const { content: expandedContent, allowedMentions } = createChannelReply(content, message.author.id);
+        await message.author.send({ content: expandedContent, allowedMentions });
       },
-      reply: async (content) => { await message.reply(createChannelReply(content, message.author.id, config.mentionAuthor)); },
+      reply: async (content) => { await message.reply(createChannelReply(content, message.author.id)); },
     }));
     if (!accepted) console.warn(`Queue full; skipped message ${message.id}.`);
   });

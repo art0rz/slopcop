@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 export const configSchema = z.strictObject({
   deleteOnDetected: z.boolean().default(false),
-  mentionAuthor: z.boolean().default(false),
   replyMode: z.enum(['channel', 'dm']).default('channel'),
   detectedMessage: z.string().max(2000).nullable().default('🔎 This image contains a supported OpenAI provenance signal.'),
   notDetectedMessage: z.string().max(2000).nullable().default('No supported OpenAI provenance signals found. This does not rule out AI-generated content.'),
@@ -16,10 +15,10 @@ export const configSchema = z.strictObject({
   concurrency: z.number().int().min(1).max(10).default(2),
   maxQueueSize: z.number().int().min(1).max(1000).default(100),
 }).superRefine((config, context) => {
-  if (!config.mentionAuthor || config.replyMode !== 'channel') return;
   for (const field of ['detectedMessage', 'notDetectedMessage'] as const) {
-    if ((config[field]?.length ?? 0) > 1976) {
-      context.addIssue({ code: 'custom', path: [field], message: 'Maximum 1976 characters when mentionAuthor is enabled, leaving room for the author mention.' });
+    const expanded = config[field]?.replaceAll('{author}', '<@12345678901234567890>');
+    if (expanded && expanded.length > 2000) {
+      context.addIssue({ code: 'custom', path: [field], message: 'Message must fit within 2000 characters after expanding {author} (up to 23 characters per mention).' });
     }
   }
 });
