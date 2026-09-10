@@ -1,0 +1,65 @@
+# Discord provenance bot
+
+A command-line Discord bot that checks new image attachments in configured server channels using OpenAI's Content Provenance API and replies to each image with its C2PA and SynthID results.
+
+## Setup
+
+Requires Node.js 22.22.1 or a supported newer LTS release and pnpm 11.19 (`npm install -g pnpm@11.19.0`).
+
+```sh
+pnpm install
+pnpm prepare
+cp config.example.json config.json
+# Edit config.json with your Discord channel IDs.
+export DISCORD_TOKEN='your-discord-bot-token'
+export OPENAI_API_KEY='your-openai-api-key'
+pnpm build
+pnpm start --config ./config.json
+```
+
+Alternatively, run `pnpm dev --config ./config.json`, or execute the compiled CLI directly with `node dist/cli.js --config ./config.json`. `--config` / `-c` is required; `--help` / `-h` prints usage. Paths are relative to your working directory. Invalid configuration or login failures exit nonzero. Environment variables must be set by your shell or process manager; `.env` files are not loaded automatically.
+
+Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), enable **Message Content Intent**, and invite it with the bot scope. Grant View Channel, Send Messages, and Read Message History in watched channels; grant Send Messages in Threads when enabling thread processing. The bot requests Guilds, GuildMessages, and MessageContent gateway intents. Discord requires Message Content access for attachment fields ([Discord documentation](https://docs.discord.com/developers/events/gateway)).
+
+The OpenAI organization must have access to the content provenance endpoint. A 404 is reported as unavailable access. Tokens are read from environment variables; do not put them in JSON or commit them.
+
+## Configuration
+
+`config.example.json` documents all options. Unknown keys are rejected, and IDs must be strings.
+
+| Field | Default | Purpose |
+| --- | --- | --- |
+| `channelIds` | Required | Nonempty list of exact channel IDs |
+| `includeThreads` | `false` | Also watch accessible threads/posts whose parent channel is listed |
+| `discordTokenEnv` | `DISCORD_TOKEN` | Environment variable containing the bot token |
+| `openaiApiKeyEnv` | `OPENAI_API_KEY` | Environment variable containing the API key |
+| `maxImageBytes` | `20971520` | Per-image byte limit; maximum 50 MiB |
+| `requestTimeoutMs` | `30000` | Download timeout and timeout per API attempt (1–300 seconds) |
+| `concurrency` | `2` | Maximum concurrent message-processing jobs (1–10) |
+| `maxQueueSize` | `100` | Maximum waiting messages (1–1000) |
+
+Restart the bot after changing configuration. Listing a thread ID directly watches that thread even when `includeThreads` is false. Forum posts are threads and can be included through their parent forum ID when accessible to the bot.
+
+## Behavior
+
+- Checks PNG, JPEG, and WebP attachments on new messages; ignores bots, DMs, unsupported formats, arbitrary links, and embed previews. It does not backfill history or process message edits.
+- Downloads original attachment URLs without resizing or conversion, preserving available provenance data. Only HTTPS Discord attachment hosts are permitted; redirects are rejected. Both declared and actual downloaded size are bounded.
+- Sends one multipart upload per image to `/v1/content_provenance_checks` using the official OpenAI SDK. Each signal is displayed independently, with metadata when present. No model setting is required.
+- Replies in the source channel without pinging users. An image failure does not prevent subsequent attachments from being checked. SDK transient-error retries are capped at two; errors are summarized without logging keys or full API responses.
+- Overflow messages are skipped with a console warning. The queue is in memory, with no replay after restart. SIGINT/SIGTERM disconnect Discord, discard pending jobs, and allow up to ten seconds for in-flight work before exit.
+
+The service detects supported OpenAI provenance signals; it is not a universal AI detector. A negative result does not establish human authorship. Uploads are sent to OpenAI, and provenance checks are not eligible for Zero Data Retention. Supported formats, limits, and result interpretation are described in the [OpenAI guide](https://developers.openai.com/api/docs/guides/content-provenance).
+
+## Development
+
+```sh
+pnpm check       # typecheck, lint, tests, production build
+pnpm lint
+pnpm test
+```
+
+TypeScript uses strict mode plus unchecked-index and exact-optional-property checking. ESLint enables typescript-eslint's `recommendedTypeChecked` and `stylisticTypeChecked` presets. TypeScript is constrained to version 6 because the installed typescript-eslint release does not support TypeScript 7.
+
+Husky runs lint-staged on pre-commit and commitlint on commit-msg. Use Conventional Commits, e.g. `feat: add provenance replies` or `fix: handle download timeouts`. Run `pnpm prepare` in a Git checkout to activate hooks (package-manager lifecycle policies may skip it during installation). If starting from a directory without Git metadata, initialize a repository first and then run `pnpm prepare`.
+
+Tests use mocked Discord messages and HTTP responses; they require no credentials and send no real messages or API uploads. A live smoke test requires your own configured bot and API credentials.
