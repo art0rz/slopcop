@@ -169,3 +169,7 @@ Replace the old `discordTokenEnv` and `openaiApiKeyEnv` settings with these fiel
 Set `"logFile": "logs/provenance.jsonl"` to append bot logs to a file as well as the console. Relative paths are resolved from the config file's directory; absolute paths work too. Omit the setting or use `null` to disable file logging. Parent directories are created automatically, and new files use owner-only permissions.
 
 Existing JSON events retain their format (one JSON object per line). Plain-text bot lifecycle and queue messages are stored as JSON with `timestamp`, `level`, and `message`. Interactive setup, invite instructions, and CLI startup errors remain console-only. `debugMessages` events are included when enabled. Files are appended across restarts; rotation is not automatic. An unwritable file prevents startup; a later write failure reports an error and falls back to console-only logging. Writes are synchronous so completed log writes do not need flushing on shutdown.
+
+### DM status reply
+
+Send the bot a direct message to receive a short confirmation that it is online and operational. This confirms Discord responsiveness; it does not perform an OpenAI health check. DM attachments are not scanned. Messages from bots are ignored to prevent reply loops. Failed status replies are logged as `dm_status_reply_failed`.

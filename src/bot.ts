@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import type { Message } from 'discord.js';
 import type { Config } from './config.js';
 import { downloadImage, imageType } from './download.js';
@@ -102,7 +102,8 @@ export function createMessageHandler(config: Config, check: Checker, download = 
 
 export function createBot(config: Config, check: Checker, logger: Logger = console): Client {
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.DirectMessages],
+    partials: [Partials.Channel],
     allowedMentions: { parse: [], repliedUser: false },
   });
   const handle = createMessageHandler(config, check, downloadImage, logger);
@@ -114,6 +115,18 @@ export function createBot(config: Config, check: Checker, logger: Logger = conso
   client.on(Events.GuildCreate, (guild) => logger.info(`Joined server ${guild.id}; ready to receive messages in accessible channels.`));
   client.on(Events.Error, () => logger.error('Discord client error; check connectivity and bot configuration.'));
   client.on(Events.MessageCreate, (message: Message) => {
+    if (!message.inGuild()) {
+      if (message.author.bot) return;
+      void message.reply({
+        content: '✅ I’m online and operational. I check images in server channels I can access.',
+        allowedMentions: { parse: [], repliedUser: false },
+      }).catch(() => logger.warn(JSON.stringify({
+        timestamp: new Date().toISOString(), event: 'dm_status_reply_failed',
+        messageId: message.id, channelId: message.channelId,
+        reason: 'Could not deliver operational status reply.',
+      })));
+      return;
+    }
     const isThread = message.channel.isThread();
     const parentId = isThread ? message.channel.parentId : null;
     const attachments = [...message.attachments.values()].filter((attachment) => imageType(attachment));
