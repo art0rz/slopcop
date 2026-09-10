@@ -2,6 +2,7 @@
   "channelIds": ["123456789012345678"],
   "includeThreads": false,
   "debugMessages": false,
+  "openInviteOnStartup": true,
   "discordTokenEnv": "DISCORD_TOKEN",
   "openaiApiKeyEnv": "OPENAI_API_KEY",
   "maxImageBytes": 20971520,

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export const configSchema = z.strictObject({
   channelIds: z.array(z.string().regex(/^\d{17,20}$/)).min(1),
+  openInviteOnStartup: z.boolean().default(true),
   debugMessages: z.boolean().default(false),
   includeThreads: z.boolean().default(false),
   discordTokenEnv: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).default('DISCORD_TOKEN'),

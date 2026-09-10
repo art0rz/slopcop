@@ -49,6 +49,7 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | Field | Default | Purpose |
 | --- | --- | --- |
 | `channelIds` | Required | Nonempty list of exact channel IDs |
+| `openInviteOnStartup` | `true` | Open the server invite in your browser when the bot has joined no servers; the URL is always printed |
 | `debugMessages` | `false` | Log incoming message metadata and filtering reasons for troubleshooting |
 | `includeThreads` | `false` | Also watch accessible threads/posts whose parent channel is listed |
 | `discordTokenEnv` | `DISCORD_TOKEN` | Environment variable containing the bot token |
@@ -101,3 +102,9 @@ discord-provenance --help
 The terminal logs each supported image when its queued processing starts, followed by a successful provenance check, a download failure, a provenance failure, or a size-limit skip. These events are JSON lines with a timestamp, message/channel IDs, attachment name, and size. Successful checks include each signal's outcome; `not_detected` is a successful check, not an error. Completion events include elapsed milliseconds, including download time. Failure reasons are summarized without raw API errors, credentials, or attachment URLs. Existing connection and queue messages remain plain text.
 
 If no image events appear, set `"debugMessages": true` in your config and restart. Startup reports joined servers and exact configured channel IDs. Diagnostic events show every received message's IDs, attachment counts, and skip reason, including messages outside configured channels; they do not log message text or URLs. Test with a new PNG/JPEG/WebP upload after connection. Link previews and existing messages are not processed. If no diagnostic event appears, verify the bot was invited, channel permissions allow View Channel, and Message Content Intent is enabled. For threads, configure the thread ID directly or enable `includeThreads` on the parent channel.
+
+## Automatic server invitation
+
+On startup, if the bot belongs to no servers, it prints an OAuth invite URL and attempts to open your default browser. The link requests the bot scope and View Channel, Send Messages, Read Message History, and Send Messages in Threads permissions (directly configured thread IDs are supported too). Select a server you can manage and authorize the installation. The bot stays connected and logs when it joins; no restart is needed.
+
+Set `"openInviteOnStartup": false` on headless hosts to print the URL without launching a browser. Existing server memberships skip this setup flow. Browser launch failures fall back to the printed URL. You still need to create the tokens, enable Message Content Intent in the Developer Portal, and configure channel IDs; the invite cannot do those steps.

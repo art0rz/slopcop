@@ -5,6 +5,7 @@ import { downloadImage, imageType } from './download.js';
 import type { ImageAttachment } from './download.js';
 import { describeFailure, formatResult } from './provenance.js';
 import type { ProvenanceResult } from './provenance.js';
+import { offerInvite } from './invite.js';
 import { WorkQueue } from './queue.js';
 
 export interface IncomingMessage {
@@ -76,9 +77,10 @@ export function createBot(config: Config, check: Checker): Client {
   client.once(Events.ClientReady, (ready) => {
     console.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); configured channels: ${config.channelIds.join(', ')}; includeThreads=${String(config.includeThreads)}; debugMessages=${String(config.debugMessages)}.`);
     if (ready.guilds.cache.size === 0) {
-      console.warn('The bot has not joined any servers. Invite it using the bot scope before testing channel messages.');
+      void offerInvite(ready.application.id, config.openInviteOnStartup);
     }
   });
+  client.on(Events.GuildCreate, (guild) => console.info(`Joined server ${guild.id}; ready to receive messages in accessible configured channels.`));
   client.on(Events.Error, () => console.error('Discord client error; check connectivity and bot configuration.'));
   client.on(Events.MessageCreate, (message: Message) => {
     const isThread = message.channel.isThread();
