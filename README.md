@@ -98,9 +98,9 @@ If no image events appear, set `"debugMessages": true` in your config and restar
 
 ## Automatic server invitation
 
-On startup, if the bot belongs to no servers, it prints an OAuth invite URL and attempts to open your default browser. The link requests the bot scope and View Channel, Send Messages, Read Message History, and Send Messages in Threads permissions (accessible threads are processed too). Select a server you can manage and authorize the installation. The bot stays connected and logs when it joins; no restart is needed.
+On every startup, the bot prints its OAuth invite URL with instructions for adding it to a server. Reuse the same link to add it to additional servers without restarting. If the bot belongs to no servers, it also attempts to open your default browser. The link requests the bot scope and View Channel, Send Messages, Read Message History, and Send Messages in Threads permissions (accessible threads are processed too). Select a server you can manage and authorize the installation. The bot stays connected and logs when it joins; no restart is needed.
 
-Set `"openInviteOnStartup": false` on headless hosts to print the URL without launching a browser. Existing server memberships skip this setup flow. Browser launch failures fall back to the printed URL. You still need to create the tokens, enable Message Content Intent in the Developer Portal, and control channel access through Discord permissions; the invite cannot do those steps.
+Set `"openInviteOnStartup": false` on headless hosts to print the URL without launching a browser. Existing server memberships skip browser opening but still print the invite URL. Browser launch failures fall back to the printed URL. You still need to create the tokens, enable Message Content Intent in the Developer Portal, and control channel access through Discord permissions; the invite cannot do those steps.
 
 Channel selection is managed entirely through Discord permissions. The bot processes supported image attachments in every server channel and thread it can access. Restrict its View Channel permission to control where it operates, and grant Send Messages / Send Messages in Threads where it should reply. Remove `channelIds` and `includeThreads` from older config files; these settings are no longer accepted.
 

@@ -22,8 +22,8 @@ async function openBrowser(url: string): Promise<void> {
 
 export async function offerInvite(applicationId: string, openAutomatically: boolean, opener = openBrowser): Promise<void> {
   const url = createInviteUrl(applicationId);
-  console.info(`Invite this bot to your server: ${url}`);
-  console.info('Choose your server and authorize the bot in Discord. Keep this process running; it will receive messages after joining.');
+  console.info(`Add this bot to a server (reuse this link for additional servers): ${url}`);
+  console.info('Open the link, choose a server you manage, and authorize the bot. Repeat for each additional server; no restart is needed.');
   if (!openAutomatically) return;
   try {
     await opener(url);

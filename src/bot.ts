@@ -76,9 +76,7 @@ export function createBot(config: Config, check: Checker): Client {
   const queue = new WorkQueue(config.concurrency, config.maxQueueSize, () => console.error('Message processing failed; check Discord permissions and connectivity.'));
   client.once(Events.ClientReady, (ready) => {
     console.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); watching all accessible server channels and threads; debugMessages=${String(config.debugMessages)}.`);
-    if (ready.guilds.cache.size === 0) {
-      void offerInvite(ready.application.id, config.openInviteOnStartup);
-    }
+    void offerInvite(ready.application.id, ready.guilds.cache.size === 0 && config.openInviteOnStartup);
   });
   client.on(Events.GuildCreate, (guild) => console.info(`Joined server ${guild.id}; ready to receive messages in accessible channels.`));
   client.on(Events.Error, () => console.error('Discord client error; check connectivity and bot configuration.'));
