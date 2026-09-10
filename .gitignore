@@ -16,3 +16,6 @@ config.json.*.tmp
 logs/
 *.log
 *.jsonl
+
+stats.json
+stats.json.*.tmp

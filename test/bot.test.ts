@@ -189,3 +189,12 @@ it.each(['channel', 'dm'] as const)('still deletes when %s delivery fails and ha
   expect(input.deleteOriginal).toHaveBeenCalledTimes(1);
   expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('original_message_delete_failed'));
 });
+
+it('counts both signals once per image and deletes once per message', async () => {
+  const { Stats } = await import('../src/stats.js');
+  const stats = new Stats(null, 'config.json');
+  const check = vi.fn().mockResolvedValue({ ...result, results: result.results.map((signal) => ({ ...signal, outcome: 'detected' })) });
+  const input = message({ serverId: '123', attachments: [attachment, attachment] });
+  await createMessageHandler(configSchema.parse({ deleteOnDetected: true }), check, vi.fn().mockResolvedValue(new Uint8Array(3)), console, stats)(input);
+  expect(stats.get('123')).toMatchObject({ imagesReceived: 2, checksSucceeded: 2, checksFailed: 0, imagesDetected: 2, imagesNotDetected: 0, c2paDetections: 2, synthidDetections: 2, messagesDeleted: 1 });
+});

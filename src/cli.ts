@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
+import { Stats } from './stats.js';
 import { createLogger } from './logger.js';
 import { createBot } from './bot.js';
 import { prepareStartup } from './setup.js';
@@ -17,7 +18,9 @@ async function main(): Promise<void> {
     interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
   });
   const checker = createChecker(openaiApiKey, config.requestTimeoutMs);
-  const client = createBot(config, checker, createLogger(config.logFile, values.config ?? 'config.json'));
+  const logger = createLogger(config.logFile, values.config ?? 'config.json');
+  const stats = new Stats(config.statsFile, values.config ?? 'config.json', logger);
+  const client = createBot(config, checker, logger, stats);
   try { await client.login(token); } catch {
     await client.destroy();
     throw new Error('Discord login failed. Check the token, enabled intents, and network connection.');

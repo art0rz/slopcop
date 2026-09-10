@@ -18,13 +18,15 @@ it('receives uncached DMs, replies to humans, ignores bots, and handles delivery
     client.emit(Events.MessageCreate, message as unknown as ClientEvents[Events.MessageCreate][0]);
     await Promise.resolve();
     expect(JSON.stringify(reply.mock.calls)).toContain('online and operational');
+    expect(JSON.stringify(reply.mock.calls)).not.toContain('Uptime:');
+    expect(JSON.stringify(reply.mock.calls)).not.toContain('Last start:');
     reply.mockClear();
     client.emit(Events.MessageCreate, { ...message, author: { bot: true } } as unknown as ClientEvents[Events.MessageCreate][0]);
     expect(reply).not.toHaveBeenCalled();
     reply.mockRejectedValue(new Error('private error details'));
     client.emit(Events.MessageCreate, message as unknown as ClientEvents[Events.MessageCreate][0]);
     await Promise.resolve();
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('dm_status_reply_failed'));
+    await vi.waitFor(() => expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('dm_status_reply_failed')));
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('private error details');
     expect(check).not.toHaveBeenCalled();
   } finally {

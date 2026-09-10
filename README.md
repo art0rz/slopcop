@@ -172,4 +172,12 @@ Existing JSON events retain their format (one JSON object per line). Plain-text 
 
 ### DM status reply
 
-Send the bot a direct message to receive a short confirmation that it is online and operational. This confirms Discord responsiveness; it does not perform an OpenAI health check. DM attachments are not scanned. Messages from bots are ignored to prevent reply loops. Failed status replies are logged as `dm_status_reply_failed`.
+Send the bot a direct message to receive an introduction. Authorized server managers additionally receive uptime, last-start time, and server statistics. This confirms Discord responsiveness; it does not perform an OpenAI health check. DM attachments are not scanned. Messages from bots are ignored to prevent reply loops. Failed status replies are logged as `dm_status_reply_failed`.
+
+### Server statistics
+
+Set `"statsFile": "stats.json"` to persist cumulative per-server counters. Paths are relative to the config file. Without this setting (or with `null`), statistics are available in memory for the current run only. Every human DM receives a bot introduction. Uptime, last-start time, and server counters are included only in authorized server reports. Only shared servers where you currently have **Manage Server** (or Administrator/owner access) are shown; membership and roles are refreshed on each request and failed lookups disclose no server details.
+
+Counters track images received, checks succeeded/failed, images detected/not detected, C2PA/SynthID detections, downloads failed, images skipped for size, and messages deleted/deletion failures. Received images are supported attachments whose queued processing begins; queue drops and unsupported formats are excluded. Both signals can count for one image, but that image counts only once as detected. Failed checks do not count as not detected. Deletions count whole messages, once per attempt.
+
+The file contains server IDs and numbers only, with a schema version. It is atomically replaced after each update, including during shutdown while active requests finish. No content or user IDs are stored. Use one bot process per stats file. Invalid existing files prevent startup rather than resetting totals; runtime write errors retain counters in memory and are logged. Synchronous writes favor durability over throughput.
