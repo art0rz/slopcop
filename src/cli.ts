@@ -7,7 +7,7 @@ import { createChecker } from './provenance.js';
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { config: { type: 'string', short: 'c' }, help: { type: 'boolean', short: 'h' } }, strict: true, allowPositionals: false });
   if (values.help) {
-    console.info('Usage: pnpm start --config <path.json>\nEnvironment: DISCORD_TOKEN and OPENAI_API_KEY (names configurable in JSON).');
+    console.info('Usage: discord-provenance --config <path.json>\nEnvironment: DISCORD_TOKEN and OPENAI_API_KEY (names configurable in JSON).');
     return;
   }
   if (!values.config) throw new Error('Missing --config <path.json>. Use --help for usage.');

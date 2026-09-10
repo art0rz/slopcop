@@ -1,20 +1,21 @@
 {
   "name": "discord-provenance-detection",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "engines": {
     "node": "^22.22.1 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node --run clean && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
-    "prepare": "husky",
     "start": "node dist/cli.js",
-    "dev": "tsx src/cli.ts"
+    "dev": "tsx src/cli.ts",
+    "hooks:install": "husky",
+    "prepack": "node --run build",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "lint-staged": {
     "*.ts": "eslint --fix --max-warnings=0"
@@ -37,5 +38,13 @@
     "typescript-eslint": "^8.70.0",
     "vitest": "^5.0.0"
   },
-  "packageManager": "pnpm@11.19.0"
+  "packageManager": "pnpm@11.19.0",
+  "description": "Discord bot that checks image attachments for OpenAI content provenance signals",
+  "bin": {
+    "discord-provenance": "./dist/cli.js"
+  },
+  "files": [
+    "dist/",
+    "config.example.json"
+  ]
 }

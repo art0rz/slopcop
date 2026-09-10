@@ -2,13 +2,32 @@
 
 A command-line Discord bot that checks new image attachments in configured server channels using OpenAI's Content Provenance API and replies to each image with its C2PA and SynthID results.
 
-## Setup
+## Global installation
+
+Once published to npm, install and run with Node.js 22.22.1 or a supported newer LTS release:
+
+```sh
+npm install -g discord-provenance-detection
+export DISCORD_TOKEN='your-discord-bot-token'
+export OPENAI_API_KEY='your-openai-api-key'
+discord-provenance --config ./config.json
+```
+
+Create `config.json` with your watched channels (all other settings have defaults):
+
+```json
+{ "channelIds": ["123456789012345678"] }
+```
+
+Global installation uses compiled JavaScript and runtime dependencies; it needs neither pnpm nor development tools. The package has no install-time hooks.
+
+## Setup from source
 
 Requires Node.js 22.22.1 or a supported newer LTS release and pnpm 11.19 (`npm install -g pnpm@11.19.0`).
 
 ```sh
 pnpm install
-pnpm prepare
+pnpm hooks:install
 cp config.example.json config.json
 # Edit config.json with your Discord channel IDs.
 export DISCORD_TOKEN='your-discord-bot-token'
@@ -60,6 +79,18 @@ pnpm test
 
 TypeScript uses strict mode plus unchecked-index and exact-optional-property checking. ESLint enables typescript-eslint's `recommendedTypeChecked` and `stylisticTypeChecked` presets. TypeScript is constrained to version 6 because the installed typescript-eslint release does not support TypeScript 7.
 
-Husky runs lint-staged on pre-commit and commitlint on commit-msg. Use Conventional Commits, e.g. `feat: add provenance replies` or `fix: handle download timeouts`. Run `pnpm prepare` in a Git checkout to activate hooks (package-manager lifecycle policies may skip it during installation). If starting from a directory without Git metadata, initialize a repository first and then run `pnpm prepare`.
+Husky runs lint-staged on pre-commit and commitlint on commit-msg. Use Conventional Commits, e.g. `feat: add provenance replies` or `fix: handle download timeouts`. Run `pnpm hooks:install` in a Git checkout to activate hooks explicitly. If starting from a directory without Git metadata, initialize a repository first and then run `pnpm hooks:install`.
 
 Tests use mocked Discord messages and HTTP responses; they require no credentials and send no real messages or API uploads. A live smoke test requires your own configured bot and API credentials.
+
+## Packaging
+
+Run `npm pack` (or `pnpm pack`) from a development checkout with dependencies installed. The `prepack` script cleans and builds `dist` before packaging. Only compiled output, the example config, README, and package metadata are shipped. Hook setup is an explicit development command and does not run when installing the package.
+
+Smoke-test the tarball without publishing:
+
+```sh
+npm pack
+npm install -g ./discord-provenance-detection-0.1.0.tgz
+discord-provenance --help
+```
