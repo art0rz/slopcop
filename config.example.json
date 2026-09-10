@@ -1,0 +1,10 @@
+{
+  "channelIds": ["123456789012345678"],
+  "includeThreads": false,
+  "discordTokenEnv": "DISCORD_TOKEN",
+  "openaiApiKeyEnv": "OPENAI_API_KEY",
+  "maxImageBytes": 20971520,
+  "requestTimeoutMs": 30000,
+  "concurrency": 2,
+  "maxQueueSize": 100
+}
