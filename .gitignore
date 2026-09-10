@@ -12,3 +12,7 @@ config.json
 .config.json
 config.json.*.tmp
 .config.json.*.tmp
+
+logs/
+*.log
+*.jsonl

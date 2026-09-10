@@ -7,6 +7,7 @@ export const configSchema = z.strictObject({
   detectedMessage: z.string().max(2000).nullable().default('🔎 This image contains a supported OpenAI provenance signal.'),
   notDetectedMessage: z.string().max(2000).nullable().default('No supported OpenAI provenance signals found. This does not rule out AI-generated content.'),
   openInviteOnStartup: z.boolean().default(true),
+  logFile: z.string().trim().min(1).nullable().default(null),
   debugMessages: z.boolean().default(false),
   discordToken: z.string().trim().optional(),
   openaiApiKey: z.string().trim().optional(),

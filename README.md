@@ -163,3 +163,9 @@ The `mentionAuthor` option has been removed. Remove it from existing configs and
 ```
 
 Replace the old `discordTokenEnv` and `openaiApiKeyEnv` settings with these fields containing the actual credentials. Existing companion `.credentials.json` files are no longer read; copy their values into the config if needed. The settings file is the single source of credentials.
+
+### File logging
+
+Set `"logFile": "logs/provenance.jsonl"` to append bot logs to a file as well as the console. Relative paths are resolved from the config file's directory; absolute paths work too. Omit the setting or use `null` to disable file logging. Parent directories are created automatically, and new files use owner-only permissions.
+
+Existing JSON events retain their format (one JSON object per line). Plain-text bot lifecycle and queue messages are stored as JSON with `timestamp`, `level`, and `message`. Interactive setup, invite instructions, and CLI startup errors remain console-only. `debugMessages` events are included when enabled. Files are appended across restarts; rotation is not automatic. An unwritable file prevents startup; a later write failure reports an error and falls back to console-only logging. Writes are synchronous so completed log writes do not need flushing on shutdown.

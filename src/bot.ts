@@ -7,6 +7,7 @@ import { describeFailure } from './provenance.js';
 import type { ProvenanceResult } from './provenance.js';
 import { createChannelReply } from './reply.js';
 import { offerInvite } from './invite.js';
+import type { Logger } from './logger.js';
 import { WorkQueue } from './queue.js';
 
 export interface IncomingMessage {
@@ -23,7 +24,7 @@ export interface IncomingMessage {
 }
 export type Checker = (bytes: Uint8Array, name: string, type: string) => Promise<ProvenanceResult>;
 
-export function createMessageHandler(config: Config, check: Checker, download = downloadImage) {
+export function createMessageHandler(config: Config, check: Checker, download = downloadImage, logger: Logger = console) {
   return async (message: IncomingMessage): Promise<void> => {
     if (message.isOwnMessage || !message.isGuild) return;
     let detected = false;
@@ -39,11 +40,11 @@ export function createMessageHandler(config: Config, check: Checker, download = 
       const log = (event: string, details: object = {}): string => JSON.stringify({
         timestamp: new Date().toISOString(), event, ...context, ...details,
       });
-      console.info(log('image_received'));
+      logger.info(log('image_received'));
       let content: string | null;
       if (attachment.size > config.maxImageBytes) {
         content = 'Image skipped: it exceeds the configured file size limit.';
-        console.warn(log('image_skipped', { reason: 'size_limit' }));
+        logger.warn(log('image_skipped', { reason: 'size_limit' }));
       } else {
         let stage = 'download';
         const startedAt = Date.now();
@@ -51,7 +52,7 @@ export function createMessageHandler(config: Config, check: Checker, download = 
           const bytes = await download(attachment, config.maxImageBytes, config.requestTimeoutMs);
           stage = 'provenance';
           const result = await check(bytes, attachment.name, type);
-          console.info(log('provenance_check_succeeded', {
+          logger.info(log('provenance_check_succeeded', {
             durationMs: Date.now() - startedAt,
             signals: result.results.map(({ type, outcome }) => ({ type, outcome })),
           }));
@@ -62,7 +63,7 @@ export function createMessageHandler(config: Config, check: Checker, download = 
             : config.notDetectedMessage;
         } catch (error) {
           content = describeFailure(error);
-          console.error(log(stage === 'download' ? 'image_download_failed' : 'provenance_check_failed', {
+          logger.error(log(stage === 'download' ? 'image_download_failed' : 'provenance_check_failed', {
             durationMs: Date.now() - startedAt,
             reason: content,
           }));
@@ -71,19 +72,19 @@ export function createMessageHandler(config: Config, check: Checker, download = 
       if (!content?.trim()) continue;
       if (config.replyMode === 'dm') {
         if (!message.directMessage) {
-          console.warn(log('reply_skipped', { reason: 'no_human_recipient', destination: 'dm' }));
+          logger.warn(log('reply_skipped', { reason: 'no_human_recipient', destination: 'dm' }));
           continue;
         }
         try {
           await message.directMessage(content);
         } catch {
-          console.warn(log('reply_failed', { reason: 'Could not deliver DM; the recipient may block direct messages.', destination: 'dm' }));
+          logger.warn(log('reply_failed', { reason: 'Could not deliver DM; the recipient may block direct messages.', destination: 'dm' }));
         }
       } else {
         try {
           await message.reply(content);
         } catch {
-          console.warn(log('reply_failed', { reason: 'Could not deliver channel reply.', destination: 'channel' }));
+          logger.warn(log('reply_failed', { reason: 'Could not deliver channel reply.', destination: 'channel' }));
         }
       }
     }
@@ -91,27 +92,27 @@ export function createMessageHandler(config: Config, check: Checker, download = 
       const context = { timestamp: new Date().toISOString(), messageId: message.messageId, channelId: message.channelId };
       try {
         await message.deleteOriginal();
-        console.info(JSON.stringify({ ...context, event: 'original_message_deleted' }));
+        logger.info(JSON.stringify({ ...context, event: 'original_message_deleted' }));
       } catch {
-        console.warn(JSON.stringify({ ...context, event: 'original_message_delete_failed', reason: 'Could not delete original message. Check Manage Messages permission; the message may already be deleted.' }));
+        logger.warn(JSON.stringify({ ...context, event: 'original_message_delete_failed', reason: 'Could not delete original message. Check Manage Messages permission; the message may already be deleted.' }));
       }
     }
   };
 }
 
-export function createBot(config: Config, check: Checker): Client {
+export function createBot(config: Config, check: Checker, logger: Logger = console): Client {
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
     allowedMentions: { parse: [], repliedUser: false },
   });
-  const handle = createMessageHandler(config, check);
-  const queue = new WorkQueue(config.concurrency, config.maxQueueSize, () => console.error('Message processing failed; check Discord permissions and connectivity.'));
+  const handle = createMessageHandler(config, check, downloadImage, logger);
+  const queue = new WorkQueue(config.concurrency, config.maxQueueSize, () => logger.error('Message processing failed; check Discord permissions and connectivity.'));
   client.once(Events.ClientReady, (ready) => {
-    console.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); watching all accessible server channels and threads; debugMessages=${String(config.debugMessages)}.`);
+    logger.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); watching all accessible server channels and threads; debugMessages=${String(config.debugMessages)}.`);
     void offerInvite(ready.application.id, ready.guilds.cache.size === 0 && config.openInviteOnStartup, undefined, config.deleteOnDetected);
   });
-  client.on(Events.GuildCreate, (guild) => console.info(`Joined server ${guild.id}; ready to receive messages in accessible channels.`));
-  client.on(Events.Error, () => console.error('Discord client error; check connectivity and bot configuration.'));
+  client.on(Events.GuildCreate, (guild) => logger.info(`Joined server ${guild.id}; ready to receive messages in accessible channels.`));
+  client.on(Events.Error, () => logger.error('Discord client error; check connectivity and bot configuration.'));
   client.on(Events.MessageCreate, (message: Message) => {
     const isThread = message.channel.isThread();
     const parentId = isThread ? message.channel.parentId : null;
@@ -121,7 +122,7 @@ export function createBot(config: Config, check: Checker): Client {
       : !attachments.length ? 'no_supported_image_attachments'
       : null;
     if (config.debugMessages) {
-      console.info(JSON.stringify({
+      logger.info(JSON.stringify({
         timestamp: new Date().toISOString(), event: 'discord_message_received',
         messageId: message.id, channelId: message.channelId, parentId,
         attachmentCount: message.attachments.size, supportedImageCount: attachments.length,
@@ -138,7 +139,7 @@ export function createBot(config: Config, check: Checker): Client {
       },
       reply: async (content) => { await message.reply(createChannelReply(content, message.author.id)); },
     }));
-    if (!accepted) console.warn(`Queue full; skipped message ${message.id}.`);
+    if (!accepted) logger.warn(`Queue full; skipped message ${message.id}.`);
   });
   const shutdown = (): void => {
     queue.close();
