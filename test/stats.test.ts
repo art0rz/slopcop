@@ -22,7 +22,7 @@ it('persists isolated server counters across restarts without event history', ()
 });
 it('shows only freshly authorized mutual servers and fails closed on lookup errors', async () => {
   const guild = (id: string, permitted: boolean, fail = false): Guild => ({
-    id, roles: { fetch: vi.fn().mockResolvedValue(undefined) },
+    id, name: 'Mod Server', roles: { fetch: vi.fn().mockResolvedValue(undefined) },
     members: { fetch: fail ? vi.fn().mockRejectedValue(new Error('unavailable')) : vi.fn().mockResolvedValue({ permissions: { has: () => permitted } }) },
   }) as unknown as Guild;
   const allowed = guild('123', true);
@@ -31,7 +31,7 @@ it('shows only freshly authorized mutual servers and fails closed on lookup erro
   expect(send).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(send.mock.calls)).toContain('Uptime:');
   expect(JSON.stringify(send.mock.calls)).toContain('Last start:');
-  expect(JSON.stringify(send.mock.calls)).toContain('Server 123');
+  expect(JSON.stringify(send.mock.calls)).toContain('Stats for [Mod Server](https://discord.com/channels/123)');
   expect(JSON.stringify(send.mock.calls)).not.toContain('456');
   expect(JSON.stringify(send.mock.calls)).not.toContain('789');
   // eslint-disable-next-line @typescript-eslint/unbound-method -- inspecting a mocked method, not calling it

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { PermissionFlagsBits } from 'discord.js';
+import { escapeMarkdown, PermissionFlagsBits } from 'discord.js';
 import type { Guild } from 'discord.js';
 import type { Logger } from './logger.js';
 
@@ -60,7 +60,26 @@ export async function reportStats(guilds: Iterable<Guild>, userId: string, stats
     if (!authorized) continue;
     const c = stats.get(guild.id);
     const seconds = startedAt === undefined ? 0 : Math.floor((Date.now() - startedAt) / 1000);
-    const runtime = startedAt === undefined ? '' : `Uptime: ${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ${seconds % 60}s\nLast start: ${new Date(startedAt).toISOString()}\n`;
-    await send(`${runtime}Server ${guild.id}\nImages received: ${c.imagesReceived}\nChecks succeeded / failed: ${c.checksSucceeded} / ${c.checksFailed}\nImages detected / not detected: ${c.imagesDetected} / ${c.imagesNotDetected}\nC2PA / SynthID detections: ${c.c2paDetections} / ${c.synthidDetections}\nDownloads failed: ${c.downloadsFailed}\nImages skipped: ${c.imagesSkipped}\nMessages deleted / deletion failures: ${c.messagesDeleted} / ${c.deletionFailures}`);
+    const rows: [string, string][] = [];
+    if (startedAt !== undefined) {
+      rows.push(
+        ['Uptime:', `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ${seconds % 60}s`],
+        ['Last start:', new Date(startedAt).toISOString()],
+      );
+    }
+    rows.push(
+      ['Server:', guild.id],
+      ['Images received:', String(c.imagesReceived)],
+      ['Checks succeeded / failed:', `${c.checksSucceeded} / ${c.checksFailed}`],
+      ['Images detected / not detected:', `${c.imagesDetected} / ${c.imagesNotDetected}`],
+      ['C2PA / SynthID detections:', `${c.c2paDetections} / ${c.synthidDetections}`],
+      ['Downloads failed:', String(c.downloadsFailed)],
+      ['Images skipped:', String(c.imagesSkipped)],
+      ['Messages deleted / deletion failures:', `${c.messagesDeleted} / ${c.deletionFailures}`],
+    );
+    const width = Math.max(...rows.map(([label]) => label.length));
+    const table = rows.map(([label, value]) => `${label.padEnd(width)} ${value}`).join('\n');
+    const name = escapeMarkdown(guild.name.replace(/[\r\n]/g, ' '));
+    await send(`Stats for [${name}](https://discord.com/channels/${guild.id})\n\`\`\`text\n${table}\n\`\`\``);
   }
 }
