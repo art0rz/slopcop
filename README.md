@@ -43,6 +43,7 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | Field | Default | Purpose |
 | --- | --- | --- |
 | `openInviteOnStartup` | `true` | Open the server invite in your browser when the bot has joined no servers; the URL is always printed |
+| `replyMode` | `channel` | Use `dm` to send messages privately to the image author instead of replying in the channel |
 | `detectedMessage` | OpenAI signal detected message | Reply if any signal is detected; `null` or empty disables it |
 | `notDetectedMessage` | No signals found message | Reply if no signal is detected; `null` or empty disables it |
 | `debugMessages` | `false` | Log incoming message metadata and filtering reasons for troubleshooting |
@@ -122,3 +123,9 @@ Customize the entire reply for successful checks in your JSON config:
 If either C2PA or SynthID reports `detected`, the bot uses `detectedMessage`. Otherwise it uses `notDetectedMessage`. Omitted fields use the defaults in `config.example.json`. Set either field to `null`, `""`, or whitespace-only text to suppress that outcome's reply completely. Checks still run and results are logged. Each attachment is handled independently, even when an earlier reply is suppressed.
 
 Messages replace the previous technical result report, support Discord Markdown, and are limited to 2,000 characters. Mentions remain disabled. Download/API failures and size-limit skips still produce their existing error replies; they are not classified as not-detected results. Restart after editing the config.
+
+## Private results
+
+Set `"replyMode": "dm"` to send result messages directly to the user who uploaded the image. The default, `"channel"`, preserves public replies. This applies to result messages, download/API failures, and size-limit skips. Null/empty result messages remain suppressed.
+
+The bot never falls back to a channel reply when a DM fails. It logs the delivery failure and continues processing subsequent images. Images from bots or webhooks are still checked and logged, but DM delivery is skipped because there is no human author to contact. Recipient privacy settings can prevent DM delivery. Restart after changing this setting.

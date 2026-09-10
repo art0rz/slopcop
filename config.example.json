@@ -1,4 +1,5 @@
 {
+  "replyMode": "channel",
   "detectedMessage": "🔎 This image contains a supported OpenAI provenance signal.",
   "notDetectedMessage": "No supported OpenAI provenance signals found. This does not rule out AI-generated content.",
   "debugMessages": false,

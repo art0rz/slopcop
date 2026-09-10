@@ -13,7 +13,7 @@ const result = resultSchema.parse({ object: 'content_provenance_check', created_
 ] });
 const attachment = { name: 'image.png', contentType: 'image/png', size: 3, url: 'https://cdn.discordapp.com/attachments/1/2/image.png' };
 function message(overrides: Partial<IncomingMessage> = {}): IncomingMessage {
-  return { channelId, parentId: null, isThread: false, isGuild: true, isOwnMessage: false, attachments: [attachment], reply: vi.fn<IncomingMessage['reply']>().mockResolvedValue(undefined), ...overrides };
+  return { channelId, parentId: null, isThread: false, isGuild: true, isOwnMessage: false, attachments: [attachment], directMessage: vi.fn<NonNullable<IncomingMessage['directMessage']>>().mockResolvedValue(undefined), reply: vi.fn<IncomingMessage['reply']>().mockResolvedValue(undefined), ...overrides };
 }
 
   it('filters only own messages and DMs', async () => {
@@ -120,4 +120,44 @@ it('still reports failures when successful result replies are disabled', async (
   const input = message();
   await createMessageHandler(configSchema.parse({ detectedMessage: null, notDetectedMessage: null }), vi.fn().mockRejectedValue(new Error('failure')), vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
   expect(input.reply).toHaveBeenCalledWith('Could not download or verify this image.');
+});
+
+it('sends private results only to the author in DM mode', async () => {
+  const input = message();
+  await createMessageHandler(configSchema.parse({ replyMode: 'dm', detectedMessage: 'Private result' }), vi.fn().mockResolvedValue(result), vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(input.directMessage).toHaveBeenCalledWith('Private result');
+  expect(input.reply).not.toHaveBeenCalled();
+});
+
+it('does not publicly disclose results if DMs fail and continues with later images', async () => {
+  const send = vi.fn<NonNullable<IncomingMessage['directMessage']>>().mockRejectedValueOnce(new Error('blocked')).mockResolvedValue(undefined);
+  const input = message({ directMessage: send, attachments: [attachment, attachment] });
+  await createMessageHandler(configSchema.parse({ replyMode: 'dm' }), vi.fn().mockResolvedValue(result), vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(input.reply).not.toHaveBeenCalled();
+  expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('reply_failed'));
+});
+
+it('skips DM delivery for nonhuman authors without skipping checks', async () => {
+  const check = vi.fn().mockResolvedValue(result);
+  const input = message({ directMessage: null });
+  await createMessageHandler(configSchema.parse({ replyMode: 'dm' }), check, vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(check).toHaveBeenCalledTimes(1);
+  expect(input.reply).not.toHaveBeenCalled();
+  expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('no_human_recipient'));
+});
+
+it('respects suppression and sends errors privately in DM mode', async () => {
+  const input = message({ attachments: [attachment, attachment] });
+  const check = vi.fn().mockResolvedValueOnce(result).mockRejectedValueOnce(new Error('failure'));
+  await createMessageHandler(configSchema.parse({ replyMode: 'dm', detectedMessage: null }), check, vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(input.directMessage).toHaveBeenCalledExactlyOnceWith('Could not download or verify this image.');
+  expect(input.reply).not.toHaveBeenCalled();
+});
+
+it('keeps channel replies as the default without sending DMs', async () => {
+  const input = message();
+  await createMessageHandler(config, vi.fn().mockResolvedValue(result), vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(input.reply).toHaveBeenCalledTimes(1);
+  expect(input.directMessage).not.toHaveBeenCalled();
 });

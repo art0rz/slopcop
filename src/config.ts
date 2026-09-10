@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 
 export const configSchema = z.strictObject({
+  replyMode: z.enum(['channel', 'dm']).default('channel'),
   detectedMessage: z.string().max(2000).nullable().default('🔎 This image contains a supported OpenAI provenance signal.'),
   notDetectedMessage: z.string().max(2000).nullable().default('No supported OpenAI provenance signals found. This does not rule out AI-generated content.'),
   openInviteOnStartup: z.boolean().default(true),

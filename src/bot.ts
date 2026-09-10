@@ -17,6 +17,7 @@ export interface IncomingMessage {
   isOwnMessage: boolean;
   attachments: ImageAttachment[];
   reply: (content: string) => Promise<void>;
+  directMessage: ((content: string) => Promise<void>) | null;
 }
 export type Checker = (bytes: Uint8Array, name: string, type: string) => Promise<ProvenanceResult>;
 
@@ -62,7 +63,20 @@ export function createMessageHandler(config: Config, check: Checker, download = 
           }));
         }
       }
-      if (content?.trim()) await message.reply(content);
+      if (!content?.trim()) continue;
+      if (config.replyMode === 'dm') {
+        if (!message.directMessage) {
+          console.warn(log('reply_skipped', { reason: 'no_human_recipient', destination: 'dm' }));
+          continue;
+        }
+        try {
+          await message.directMessage(content);
+        } catch {
+          console.warn(log('reply_failed', { reason: 'Could not deliver DM; the recipient may block direct messages.', destination: 'dm' }));
+        }
+      } else {
+        await message.reply(content);
+      }
     }
   };
 }
@@ -99,6 +113,9 @@ export function createBot(config: Config, check: Checker): Client {
     if (skipReason) return;
     const accepted = queue.add(() => handle({
       messageId: message.id, channelId: message.channelId, parentId, isThread, isGuild: true, isOwnMessage: false, attachments,
+      directMessage: message.author.bot || message.webhookId ? null : async (content) => {
+        await message.author.send({ content, allowedMentions: { parse: [] } });
+      },
       reply: async (content) => { await message.reply({ content, allowedMentions: { parse: [], repliedUser: false }, failIfNotExists: false }); },
     }));
     if (!accepted) console.warn(`Queue full; skipped message ${message.id}.`);
