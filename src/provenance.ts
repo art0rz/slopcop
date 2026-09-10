@@ -37,19 +37,3 @@ export function describeFailure(error: unknown): string {
   }
   return 'Could not download or verify this image.';
 }
-
-const safeText = (value: string): string => value.replace(/[\\`*_~|<>@[\]\r\n]/g, ' ').slice(0,120);
-export function formatResult(name: string, result: ProvenanceResult): string {
-  const lines = result.results.map((signal) => {
-    const details = [
-      signal.type === 'c2pa' ? `credentials: ${signal.validation_state}` : null,
-      signal.model ? `model: ${safeText(signal.model)}` : null,
-      signal.type === 'c2pa' && signal.issuer ? `issuer: ${safeText(signal.issuer)}` : null,
-      signal.generated_at ? `generated: ${safeText(signal.generated_at)}` : null,
-    ].filter(Boolean).join('; ');
-    return `${signal.type === 'c2pa' ? 'C2PA' : 'SynthID'}: ${signal.outcome === 'detected' ? 'detected' : 'not detected'}${details ? ` (${details})` : ''}`;
-  });
-  return [`Provenance check: ${safeText(name)}`, ...lines,
-    'These checks detect supported OpenAI signals. Not detected does not prove an image is human-made or rule out AI generation.',
-  ].join('\n');
-}

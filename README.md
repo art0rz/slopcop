@@ -1,6 +1,6 @@
 # Discord provenance bot
 
-A command-line Discord bot that checks new image attachments in accessible server channels using OpenAI's Content Provenance API and replies to each image with its C2PA and SynthID results.
+A command-line Discord bot that checks new image attachments in accessible server channels using OpenAI's Content Provenance API and replies with a configurable detected or not-detected message.
 
 ## Global installation
 
@@ -43,6 +43,8 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | Field | Default | Purpose |
 | --- | --- | --- |
 | `openInviteOnStartup` | `true` | Open the server invite in your browser when the bot has joined no servers; the URL is always printed |
+| `detectedMessage` | OpenAI signal detected message | Reply if any signal is detected; `null` or empty disables it |
+| `notDetectedMessage` | No signals found message | Reply if no signal is detected; `null` or empty disables it |
 | `debugMessages` | `false` | Log incoming message metadata and filtering reasons for troubleshooting |
 | `discordTokenEnv` | `DISCORD_TOKEN` | Environment variable containing the bot token |
 | `openaiApiKeyEnv` | `OPENAI_API_KEY` | Environment variable containing the API key |
@@ -56,7 +58,7 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 
 - Checks PNG, JPEG, and WebP attachments on new messages; accepts messages from users, other bots, and webhooks; ignores its own messages, DMs, unsupported formats, arbitrary links, and embed previews. It does not backfill history or process message edits.
 - Downloads original attachment URLs without resizing or conversion, preserving available provenance data. Only HTTPS Discord attachment hosts are permitted; redirects are rejected. Both declared and actual downloaded size are bounded.
-- Sends one multipart upload per image to `/v1/content_provenance_checks` using the official OpenAI SDK. Each signal is displayed independently, with metadata when present. No model setting is required.
+- Sends one multipart upload per image to `/v1/content_provenance_checks` using the official OpenAI SDK. Each signal outcome is logged independently. The configured detected reply is selected when either signal is detected. No model setting is required.
 - Replies in the source channel without pinging users. An image failure does not prevent subsequent attachments from being checked. SDK transient-error retries are capped at two; errors are summarized without logging keys or full API responses.
 - Overflow messages are skipped with a console warning. The queue is in memory, with no replay after restart. SIGINT/SIGTERM disconnect Discord, discard pending jobs, and allow up to ten seconds for in-flight work before exit.
 
@@ -105,3 +107,18 @@ Channel selection is managed entirely through Discord permissions. The bot proce
 ## Unattended startup
 
 For services and containers, create the settings JSON in advance (an empty `{}` is valid), then supply `DISCORD_TOKEN` and `OPENAI_API_KEY` through the environment or previously saved credentials. Missing configuration or credentials produces a clear error without prompting when stdin/stdout are not terminals. `--setup` requires an interactive terminal. Ctrl+C cancels the wizard. The wizard collects credentials but does not validate OpenAI provenance access with an upload; that is checked when the first image is processed. Discord login validates the bot token after setup.
+
+## Result messages
+
+Customize the entire reply for successful checks in your JSON config:
+
+```json
+{
+  "detectedMessage": "🔎 Looks like this image has an OpenAI provenance signal!",
+  "notDetectedMessage": null
+}
+```
+
+If either C2PA or SynthID reports `detected`, the bot uses `detectedMessage`. Otherwise it uses `notDetectedMessage`. Omitted fields use the defaults in `config.example.json`. Set either field to `null`, `""`, or whitespace-only text to suppress that outcome's reply completely. Checks still run and results are logged. Each attachment is handled independently, even when an earlier reply is suppressed.
+
+Messages replace the previous technical result report, support Discord Markdown, and are limited to 2,000 characters. Mentions remain disabled. Download/API failures and size-limit skips still produce their existing error replies; they are not classified as not-detected results. Restart after editing the config.

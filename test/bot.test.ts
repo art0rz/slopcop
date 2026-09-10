@@ -96,3 +96,28 @@ it('processes accessible channels and threads without channel configuration', as
   await handle(message({ isGuild: false }));
   expect(check).toHaveBeenCalledTimes(2);
 });
+
+it('chooses detected if any signal is detected and not-detected otherwise', async () => {
+  const noSignals = { ...result, results: result.results.map((signal) => ({ ...signal, outcome: 'not_detected' as const })) };
+  const check = vi.fn().mockResolvedValueOnce(result).mockResolvedValueOnce(noSignals);
+  const input = message({ attachments: [attachment, attachment] });
+  await createMessageHandler(configSchema.parse({ detectedMessage: 'Custom detected!', notDetectedMessage: 'Custom not detected.' }), check, vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(input.reply).toHaveBeenNthCalledWith(1, 'Custom detected!');
+  expect(input.reply).toHaveBeenNthCalledWith(2, 'Custom not detected.');
+});
+
+it.each([null, '', '   '])('suppresses both result replies for %j but still checks and logs every image', async (text) => {
+  const noSignals = { ...result, results: result.results.map((signal) => ({ ...signal, outcome: 'not_detected' as const })) };
+  const check = vi.fn().mockResolvedValueOnce(result).mockResolvedValueOnce(noSignals);
+  const input = message({ attachments: [attachment, attachment] });
+  await createMessageHandler(configSchema.parse({ detectedMessage: text, notDetectedMessage: text }), check, vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(input.reply).not.toHaveBeenCalled();
+  expect(console.info).toHaveBeenCalledWith(expect.stringContaining('provenance_check_succeeded'));
+});
+
+it('still reports failures when successful result replies are disabled', async () => {
+  const input = message();
+  await createMessageHandler(configSchema.parse({ detectedMessage: null, notDetectedMessage: null }), vi.fn().mockRejectedValue(new Error('failure')), vi.fn().mockResolvedValue(new Uint8Array(3)))(input);
+  expect(input.reply).toHaveBeenCalledWith('Could not download or verify this image.');
+});

@@ -3,7 +3,7 @@ import type { Message } from 'discord.js';
 import type { Config } from './config.js';
 import { downloadImage, imageType } from './download.js';
 import type { ImageAttachment } from './download.js';
-import { describeFailure, formatResult } from './provenance.js';
+import { describeFailure } from './provenance.js';
 import type { ProvenanceResult } from './provenance.js';
 import { offerInvite } from './invite.js';
 import { WorkQueue } from './queue.js';
@@ -36,7 +36,7 @@ export function createMessageHandler(config: Config, check: Checker, download = 
         timestamp: new Date().toISOString(), event, ...context, ...details,
       });
       console.info(log('image_received'));
-      let content: string;
+      let content: string | null;
       if (attachment.size > config.maxImageBytes) {
         content = 'Image skipped: it exceeds the configured file size limit.';
         console.warn(log('image_skipped', { reason: 'size_limit' }));
@@ -51,7 +51,9 @@ export function createMessageHandler(config: Config, check: Checker, download = 
             durationMs: Date.now() - startedAt,
             signals: result.results.map(({ type, outcome }) => ({ type, outcome })),
           }));
-          content = formatResult(attachment.name, result);
+          content = result.results.some((signal) => signal.outcome === 'detected')
+            ? config.detectedMessage
+            : config.notDetectedMessage;
         } catch (error) {
           content = describeFailure(error);
           console.error(log(stage === 'download' ? 'image_download_failed' : 'provenance_check_failed', {
@@ -60,7 +62,7 @@ export function createMessageHandler(config: Config, check: Checker, download = 
           }));
         }
       }
-      await message.reply(content);
+      if (content?.trim()) await message.reply(content);
     }
   };
 }

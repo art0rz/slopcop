@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { downloadImage } from '../src/download.js';
-import { formatResult, resultSchema, createChecker } from '../src/provenance.js';
+import { resultSchema, createChecker } from '../src/provenance.js';
 const result = resultSchema.parse({ object: 'content_provenance_check', created_at: 1, results: [
   { type: 'c2pa', outcome: 'not_detected', validation_state: 'invalid', issuer: null, model: null, generated_at: null },
   { type: 'synthid', outcome: 'detected', model: null, generated_at: null },
@@ -41,11 +41,3 @@ it('uploads multipart image bytes to the documented endpoint', async () => {
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([1,2,3]));
   } finally { vi.unstubAllGlobals(); }
 });
-
-  it('preserves independent signal outcomes and avoids authenticity claims', () => {
-    const text = formatResult('@everyone', result);
-    expect(text).toContain('C2PA: not detected (credentials: invalid)');
-    expect(text).toContain('SynthID: detected');
-    expect(text).toContain('does not prove');
-    expect(text).not.toContain('@everyone');
-  });

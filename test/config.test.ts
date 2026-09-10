@@ -12,3 +12,9 @@ it('accepts defaults and rejects removed channel settings, unknown keys, and ove
     expect(configSchema.safeParse(value).success).toBe(false);
   }
 });
+
+it('validates result message types and Discord message length', () => {
+  expect(configSchema.safeParse({ detectedMessage: 'x'.repeat(2000), notDetectedMessage: null }).success).toBe(true);
+  expect(configSchema.safeParse({ detectedMessage: 'x'.repeat(2001) }).success).toBe(false);
+  expect(configSchema.safeParse({ notDetectedMessage: false }).success).toBe(false);
+});
