@@ -15,6 +15,13 @@ export const configSchema = z.strictObject({
   requestTimeoutMs: z.number().int().min(1000).max(300_000).default(30_000),
   concurrency: z.number().int().min(1).max(10).default(2),
   maxQueueSize: z.number().int().min(1).max(1000).default(100),
+}).superRefine((config, context) => {
+  if (!config.mentionAuthor || config.replyMode !== 'channel') return;
+  for (const field of ['detectedMessage', 'notDetectedMessage'] as const) {
+    if ((config[field]?.length ?? 0) > 1976) {
+      context.addIssue({ code: 'custom', path: [field], message: 'Maximum 1976 characters when mentionAuthor is enabled, leaving room for the author mention.' });
+    }
+  }
 });
 export type Config = z.infer<typeof configSchema>;
 

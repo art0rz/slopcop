@@ -5,6 +5,7 @@ import { downloadImage, imageType } from './download.js';
 import type { ImageAttachment } from './download.js';
 import { describeFailure } from './provenance.js';
 import type { ProvenanceResult } from './provenance.js';
+import { createChannelReply } from './reply.js';
 import { offerInvite } from './invite.js';
 import { WorkQueue } from './queue.js';
 
@@ -134,7 +135,7 @@ export function createBot(config: Config, check: Checker): Client {
       directMessage: message.author.bot || message.webhookId ? null : async (content) => {
         await message.author.send({ content, allowedMentions: { parse: [] } });
       },
-      reply: async (content) => { await message.reply({ content, allowedMentions: { parse: [], repliedUser: config.mentionAuthor }, failIfNotExists: false }); },
+      reply: async (content) => { await message.reply(createChannelReply(content, message.author.id, config.mentionAuthor)); },
     }));
     if (!accepted) console.warn(`Queue full; skipped message ${message.id}.`);
   });

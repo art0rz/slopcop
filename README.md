@@ -124,7 +124,7 @@ Customize the entire reply for successful checks in your JSON config:
 
 If either C2PA or SynthID reports `detected`, the bot uses `detectedMessage`. Otherwise it uses `notDetectedMessage`. Omitted fields use the defaults in `config.example.json`. Set either field to `null`, `""`, or whitespace-only text to suppress that outcome's reply completely. Checks still run and results are logged. Each attachment is handled independently, even when an earlier reply is suppressed.
 
-Messages replace the previous technical result report, support Discord Markdown, and are limited to 2,000 characters. Mentions in message text remain disabled. Set `"mentionAuthor": true` to enable Discord’s reply notification for the original poster in channel mode. Download/API failures and size-limit skips still produce their existing error replies; they are not classified as not-detected results. Restart after editing the config.
+Messages replace the previous technical result report, support Discord Markdown, and are limited to 2,000 characters. Mentions in message text remain disabled. Set `"mentionAuthor": true` to enable an explicit @mention for the original poster in channel mode. Download/API failures and size-limit skips still produce their existing error replies; they are not classified as not-detected results. Restart after editing the config.
 
 ## Private results
 
@@ -138,4 +138,4 @@ Set `"deleteOnDetected": true` to delete the original Discord message if either 
 
 Grant the bot **Manage Messages** in monitored channels. With this option enabled, the startup invite URL requests that additional permission; existing installations can use the URL again or update the bot role/channel permissions. Deletion failures are logged without crashing processing. Deletion is independent of result-message suppression and DM/reply failures. Set `"replyMode": "dm"` for private notifications; privacy settings may prevent delivery even though the post is deleted.
 
-Set `"mentionAuthor": true` to notify the original poster when replying in a channel. This uses Discord's native reply mention; no placeholder or user ID is needed in the configured message. Other user mentions, role mentions, and `@everyone` remain disabled. The default is `false`, and DM delivery is unaffected.
+Set `"mentionAuthor": true` to notify the original poster when replying in a channel. This prefixes the reply text with an explicit author mention, which remains visible after the original message is deleted; no placeholder or user ID is needed in the configured message. In channel mode with this setting enabled, custom messages are limited to 1,976 characters to leave room for the mention. Other user mentions, role mentions, and `@everyone` remain disabled. The default is `false`, and DM delivery is unaffected.
