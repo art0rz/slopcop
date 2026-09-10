@@ -1,12 +1,13 @@
 import { expect, it } from 'vitest';
 import { configSchema } from '../src/config.js';
 
-it('rejects empty channels, unknown settings, numeric IDs, and oversized limits', () => {
+it('accepts defaults and rejects removed channel settings, unknown keys, and oversized limits', () => {
+  expect(configSchema.safeParse({}).success).toBe(true);
   for (const value of [
-    { channelIds: [] },
-    { channelIds: [123] },
-    { channelIds: ['123456789012345678'], typo: true },
-    { channelIds: ['123456789012345678'], maxImageBytes: 52_428_801 },
+    { channelIds: ['123456789012345678'] },
+    { includeThreads: true },
+    { typo: true },
+    { maxImageBytes: 52_428_801 },
   ]) {
     expect(configSchema.safeParse(value).success).toBe(false);
   }

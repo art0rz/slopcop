@@ -1,6 +1,6 @@
 # Discord provenance bot
 
-A command-line Discord bot that checks new image attachments in configured server channels using OpenAI's Content Provenance API and replies to each image with its C2PA and SynthID results.
+A command-line Discord bot that checks new image attachments in accessible server channels using OpenAI's Content Provenance API and replies to each image with its C2PA and SynthID results.
 
 ## Global installation
 
@@ -13,10 +13,10 @@ export OPENAI_API_KEY='your-openai-api-key'
 discord-provenance --config ./config.json
 ```
 
-Create `config.json` with your watched channels (all other settings have defaults):
+Create `config.json`. An empty object uses defaults and watches all server channels the bot can access, including threads:
 
 ```json
-{ "channelIds": ["123456789012345678"] }
+{}
 ```
 
 Global installation uses compiled JavaScript and runtime dependencies; it needs neither pnpm nor development tools. The package has no install-time hooks.
@@ -29,7 +29,7 @@ Requires Node.js 22.22.1 or a supported newer LTS release and pnpm 11.19 (`npm i
 pnpm install
 pnpm hooks:install
 cp config.example.json config.json
-# Edit config.json with your Discord channel IDs.
+# Channel access is controlled through Discord permissions.
 export DISCORD_TOKEN='your-discord-bot-token'
 export OPENAI_API_KEY='your-openai-api-key'
 pnpm build
@@ -38,7 +38,7 @@ pnpm start --config ./config.json
 
 Alternatively, run `pnpm dev --config ./config.json`, or execute the compiled CLI directly with `node dist/cli.js --config ./config.json`. `--config` / `-c` is required; `--help` / `-h` prints usage. Paths are relative to your working directory. Invalid configuration or login failures exit nonzero. Environment variables must be set by your shell or process manager; `.env` files are not loaded automatically.
 
-Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), enable **Message Content Intent**, and invite it with the bot scope. Grant View Channel, Send Messages, and Read Message History in watched channels; grant Send Messages in Threads when enabling thread processing. The bot requests Guilds, GuildMessages, and MessageContent gateway intents. Discord requires Message Content access for attachment fields ([Discord documentation](https://docs.discord.com/developers/events/gateway)).
+Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), enable **Message Content Intent**, and invite it with the bot scope. Grant View Channel, Send Messages, and Read Message History in watched channels; grant Send Messages in Threads for thread processing. The bot requests Guilds, GuildMessages, and MessageContent gateway intents. Discord requires Message Content access for attachment fields ([Discord documentation](https://docs.discord.com/developers/events/gateway)).
 
 The OpenAI organization must have access to the content provenance endpoint. A 404 is reported as unavailable access. Tokens are read from environment variables; do not put them in JSON or commit them.
 
@@ -48,10 +48,8 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 
 | Field | Default | Purpose |
 | --- | --- | --- |
-| `channelIds` | Required | Nonempty list of exact channel IDs |
 | `openInviteOnStartup` | `true` | Open the server invite in your browser when the bot has joined no servers; the URL is always printed |
 | `debugMessages` | `false` | Log incoming message metadata and filtering reasons for troubleshooting |
-| `includeThreads` | `false` | Also watch accessible threads/posts whose parent channel is listed |
 | `discordTokenEnv` | `DISCORD_TOKEN` | Environment variable containing the bot token |
 | `openaiApiKeyEnv` | `OPENAI_API_KEY` | Environment variable containing the API key |
 | `maxImageBytes` | `20971520` | Per-image byte limit; maximum 50 MiB |
@@ -59,7 +57,6 @@ The OpenAI organization must have access to the content provenance endpoint. A 4
 | `concurrency` | `2` | Maximum concurrent message-processing jobs (1–10) |
 | `maxQueueSize` | `100` | Maximum waiting messages (1–1000) |
 
-Restart the bot after changing configuration. Listing a thread ID directly watches that thread even when `includeThreads` is false. Forum posts are threads and can be included through their parent forum ID when accessible to the bot.
 
 ## Behavior
 
@@ -101,10 +98,12 @@ discord-provenance --help
 
 The terminal logs each supported image when its queued processing starts, followed by a successful provenance check, a download failure, a provenance failure, or a size-limit skip. These events are JSON lines with a timestamp, message/channel IDs, attachment name, and size. Successful checks include each signal's outcome; `not_detected` is a successful check, not an error. Completion events include elapsed milliseconds, including download time. Failure reasons are summarized without raw API errors, credentials, or attachment URLs. Existing connection and queue messages remain plain text.
 
-If no image events appear, set `"debugMessages": true` in your config and restart. Startup reports joined servers and exact configured channel IDs. Diagnostic events show every received message's IDs, attachment counts, and skip reason, including messages outside configured channels; they do not log message text or URLs. Test with a new PNG/JPEG/WebP upload after connection. Link previews and existing messages are not processed. If no diagnostic event appears, verify the bot was invited, channel permissions allow View Channel, and Message Content Intent is enabled. For threads, configure the thread ID directly or enable `includeThreads` on the parent channel.
+If no image events appear, set `"debugMessages": true` in your config and restart. Startup reports joined servers. Diagnostic events show every received message's IDs, attachment counts, and skip reason; they do not log message text or URLs. Test with a new PNG/JPEG/WebP upload after connection. Link previews and existing messages are not processed. If no diagnostic event appears, verify the bot was invited, channel permissions allow View Channel, and Message Content Intent is enabled.
 
 ## Automatic server invitation
 
-On startup, if the bot belongs to no servers, it prints an OAuth invite URL and attempts to open your default browser. The link requests the bot scope and View Channel, Send Messages, Read Message History, and Send Messages in Threads permissions (directly configured thread IDs are supported too). Select a server you can manage and authorize the installation. The bot stays connected and logs when it joins; no restart is needed.
+On startup, if the bot belongs to no servers, it prints an OAuth invite URL and attempts to open your default browser. The link requests the bot scope and View Channel, Send Messages, Read Message History, and Send Messages in Threads permissions (accessible threads are processed too). Select a server you can manage and authorize the installation. The bot stays connected and logs when it joins; no restart is needed.
 
-Set `"openInviteOnStartup": false` on headless hosts to print the URL without launching a browser. Existing server memberships skip this setup flow. Browser launch failures fall back to the printed URL. You still need to create the tokens, enable Message Content Intent in the Developer Portal, and configure channel IDs; the invite cannot do those steps.
+Set `"openInviteOnStartup": false` on headless hosts to print the URL without launching a browser. Existing server memberships skip this setup flow. Browser launch failures fall back to the printed URL. You still need to create the tokens, enable Message Content Intent in the Developer Portal, and control channel access through Discord permissions; the invite cannot do those steps.
+
+Channel selection is managed entirely through Discord permissions. The bot processes supported image attachments in every server channel and thread it can access. Restrict its View Channel permission to control where it operates, and grant Send Messages / Send Messages in Threads where it should reply. Remove `channelIds` and `includeThreads` from older config files; these settings are no longer accepted.

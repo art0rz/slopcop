@@ -6,7 +6,7 @@ import { resultSchema } from '../src/provenance.js';
 import { WorkQueue } from '../src/queue.js';
 
 const channelId = '123456789012345678';
-const config = configSchema.parse({ channelIds: [channelId] });
+const config = configSchema.parse({});
 const result = resultSchema.parse({ object: 'content_provenance_check', created_at: 1, results: [
   { type: 'c2pa', outcome: 'not_detected', validation_state: 'invalid', issuer: null, model: null, generated_at: null },
   { type: 'synthid', outcome: 'detected', model: null, generated_at: null },
@@ -16,19 +16,19 @@ function message(overrides: Partial<IncomingMessage> = {}): IncomingMessage {
   return { channelId, parentId: null, isThread: false, isGuild: true, isBot: false, attachments: [attachment], reply: vi.fn<IncomingMessage['reply']>().mockResolvedValue(undefined), ...overrides };
 }
 
-  it('filters bots, DMs, other channels, and threads by default', async () => {
+  it('filters bots and DMs', async () => {
     const check = vi.fn().mockResolvedValue(result);
     const download = vi.fn().mockResolvedValue(new Uint8Array(3));
     const handle = createMessageHandler(config, check, download);
-    for (const overrides of [{ isBot: true }, { isGuild: false }, { channelId: 'other' }, { channelId: 'thread', isThread: true, parentId: channelId }]) await handle(message(overrides));
+    for (const overrides of [{ isBot: true }, { isGuild: false }]) await handle(message(overrides));
     expect(download).not.toHaveBeenCalled();
     expect(check).not.toHaveBeenCalled();
   });
-  it('checks every supported attachment, including opted-in threads', async () => {
+  it('checks every supported attachment, including threads', async () => {
     const check = vi.fn().mockResolvedValue(result);
     const download = vi.fn().mockResolvedValue(new Uint8Array(3));
     const input = message({ channelId: 'thread', parentId: channelId, isThread: true, attachments: [attachment, { ...attachment, name: 'a.webp', contentType: 'image/webp' }, { ...attachment, name: 'a.gif', contentType: 'image/gif' }] });
-    await createMessageHandler({ ...config, includeThreads: true }, check, download)(input);
+    await createMessageHandler(config, check, download)(input);
     expect(check).toHaveBeenCalledTimes(2);
     expect(input.reply).toHaveBeenCalledTimes(2);
   });
@@ -84,4 +84,15 @@ it('distinguishes download and provenance failures without logging raw errors', 
   expect(logs).not.toContain('sensitive-error-data');
   expect(logs).not.toContain('signed-url-secret');
   expect(console.info).not.toHaveBeenCalledWith(expect.stringContaining('"event":"provenance_check_succeeded"'));
+});
+
+it('processes accessible channels and threads without channel configuration', async () => {
+  const check = vi.fn().mockResolvedValue(result);
+  const handle = createMessageHandler(configSchema.parse({}), check, vi.fn().mockResolvedValue(new Uint8Array(3)));
+  await handle(message({ channelId: 'another-channel' }));
+  await handle(message({ channelId: 'thread', parentId: 'another-channel', isThread: true }));
+  expect(check).toHaveBeenCalledTimes(2);
+  await handle(message({ isBot: true }));
+  await handle(message({ isGuild: false }));
+  expect(check).toHaveBeenCalledTimes(2);
 });

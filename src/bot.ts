@@ -21,10 +21,8 @@ export interface IncomingMessage {
 export type Checker = (bytes: Uint8Array, name: string, type: string) => Promise<ProvenanceResult>;
 
 export function createMessageHandler(config: Config, check: Checker, download = downloadImage) {
-  const channels = new Set(config.channelIds);
   return async (message: IncomingMessage): Promise<void> => {
     if (message.isBot || !message.isGuild) return;
-    if (!channels.has(message.channelId) && !(config.includeThreads && message.isThread && message.parentId && channels.has(message.parentId))) return;
     for (const attachment of message.attachments) {
       const type = imageType(attachment);
       if (!type) continue;
@@ -75,21 +73,19 @@ export function createBot(config: Config, check: Checker): Client {
   const handle = createMessageHandler(config, check);
   const queue = new WorkQueue(config.concurrency, config.maxQueueSize, () => console.error('Message processing failed; check Discord permissions and connectivity.'));
   client.once(Events.ClientReady, (ready) => {
-    console.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); configured channels: ${config.channelIds.join(', ')}; includeThreads=${String(config.includeThreads)}; debugMessages=${String(config.debugMessages)}.`);
+    console.info(`Connected as ${ready.user.tag}; joined ${ready.guilds.cache.size} server(s); watching all accessible server channels and threads; debugMessages=${String(config.debugMessages)}.`);
     if (ready.guilds.cache.size === 0) {
       void offerInvite(ready.application.id, config.openInviteOnStartup);
     }
   });
-  client.on(Events.GuildCreate, (guild) => console.info(`Joined server ${guild.id}; ready to receive messages in accessible configured channels.`));
+  client.on(Events.GuildCreate, (guild) => console.info(`Joined server ${guild.id}; ready to receive messages in accessible channels.`));
   client.on(Events.Error, () => console.error('Discord client error; check connectivity and bot configuration.'));
   client.on(Events.MessageCreate, (message: Message) => {
     const isThread = message.channel.isThread();
     const parentId = isThread ? message.channel.parentId : null;
-    const matchesChannel = config.channelIds.includes(message.channelId) || Boolean(config.includeThreads && parentId && config.channelIds.includes(parentId));
     const attachments = [...message.attachments.values()].filter((attachment) => imageType(attachment));
     const skipReason = message.author.bot ? 'bot_author'
       : !message.inGuild() ? 'not_guild_message'
-      : !matchesChannel ? 'channel_not_configured'
       : !attachments.length ? 'no_supported_image_attachments'
       : null;
     if (config.debugMessages) {
