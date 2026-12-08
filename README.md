@@ -13,8 +13,6 @@ npm install -g @art0rz/slopcop
 slopcop
 ```
 
-`discord-provenance` still works as a command alias for existing scripts.
-
 First launch starts a terminal wizard when configuration or credentials are missing. It walks through creating a Discord bot, enabling Message Content Intent, creating an OpenAI API key, and joining a server. Token input is masked. The wizard creates `./config.json` with defaults; use `--config <path.json>` to select another path.
 
 Run `slopcop --setup` to show the guide again. Existing credentials are reused. To replace a key, edit `discordToken` or `openaiApiKey` in your config, or clear that field and rerun setup.

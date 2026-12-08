@@ -42,8 +42,7 @@
   "packageManager": "pnpm@11.19.0",
   "description": "SlopCop, a Discord bot that checks image attachments for content provenance signals",
   "bin": {
-    "slopcop": "./dist/cli.js",
-    "discord-provenance": "./dist/cli.js"
+    "slopcop": "./dist/cli.js"
   },
   "files": [
     "dist/",

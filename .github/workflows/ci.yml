@@ -48,7 +48,6 @@ jobs:
           tarball="$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
           prefix="$RUNNER_TEMP/slopcop-smoke"
           npm install --global --prefix "$prefix" "$RUNNER_TEMP/$tarball"
-          for executable in slopcop discord-provenance; do
-            help="$("$prefix/bin/$executable" --help)"
-            grep -F 'Usage: slopcop' <<< "$help"
-          done
+          help="$("$prefix/bin/slopcop" --help)"
+          grep -F 'Usage: slopcop' <<< "$help"
+          test ! -e "$prefix/bin/discord-provenance"
