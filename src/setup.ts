@@ -41,7 +41,7 @@ export async function prepareStartup(options: StartupOptions): Promise<{
   }
   const config = exists ? await loadConfig(path) : configSchema.parse({});
   if (!options.interactive && (options.setup || !exists)) {
-    throw new Error(`Setup requires an interactive terminal. Run discord-provenance --setup --config "${path}", or create the JSON config with discordToken and openaiApiKey.`);
+    throw new Error(`Setup requires an interactive terminal. Run slopcop --setup --config "${path}", or create the JSON config with discordToken and openaiApiKey.`);
   }
   let discordToken = config.discordToken;
   let openaiApiKey = config.openaiApiKey;

@@ -19,6 +19,7 @@ it('receives uncached DMs, replies to humans, ignores bots, and handles delivery
     const message = { id: 'message', channelId: 'dm', inGuild: () => false, author: { bot: false }, reply };
     client.emit(Events.MessageCreate, message as unknown as ClientEvents[Events.MessageCreate][0]);
     await Promise.resolve();
+    expect(JSON.stringify(reply.mock.calls)).toContain('SlopCop');
     expect(JSON.stringify(reply.mock.calls)).toContain('online and operational');
     expect(JSON.stringify(reply.mock.calls)).not.toContain('Uptime:');
     expect(JSON.stringify(reply.mock.calls)).not.toContain('Last start:');

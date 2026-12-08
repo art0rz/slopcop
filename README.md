@@ -1,19 +1,21 @@
-# Discord provenance bot
+# SlopCop
 
-A command-line Discord bot that checks new image attachments in accessible server channels using OpenAI's Content Provenance API and replies with a configurable detected or not-detected message.
+<img src="assets/slopcop.webp" alt="SlopCop, a neon-lit detective wearing a fedora and badge" width="320">
+
+SlopCop is a command-line Discord bot that checks new image attachments in accessible server channels using OpenAI's Content Provenance API and replies with a configurable detected or not-detected message.
 
 ## Global installation
 
 Once published to npm, install and run with Node.js 22.22.1 or a supported newer LTS release:
 
 ```sh
-npm install -g discord-provenance-detection
-discord-provenance
+npm install -g @art0rz/slopcop
+slopcop
 ```
 
 First launch starts a terminal wizard when configuration or credentials are missing. It walks through creating a Discord bot, enabling Message Content Intent, creating an OpenAI API key, and joining a server. Token input is masked. The wizard creates `./config.json` with defaults; use `--config <path.json>` to select another path.
 
-Run `discord-provenance --setup` to show the guide again. Existing credentials are reused. To replace a key, edit `discordToken` or `openaiApiKey` in your config, or clear that field and rerun setup.
+Run `slopcop --setup` to show the guide again. Existing credentials are reused. To replace a key, edit `discordToken` or `openaiApiKey` in your config, or clear that field and rerun setup.
 
 The wizard asks before saving newly entered credentials directly in your config. This is **plaintext**, written with owner-only permissions on POSIX systems; Windows access follows filesystem ACLs. Saving is offered by default. If declined, entered credentials last only for the current run. Do not share or commit your config. `config.json` and `.config.json` are ignored by Git; if you use a custom filename, exclude it yourself. The published package contains only the example config, not your local settings.
 
@@ -32,7 +34,7 @@ pnpm start
 
 Alternatively, run `pnpm dev --config ./config.json`, or execute the compiled CLI directly with `node dist/cli.js --config ./config.json`. `--config` / `-c` defaults to `./config.json`; `--help` / `-h` prints usage. Paths are relative to your working directory. Invalid configuration or login failures exit nonzero. Credentials are read directly from the config. Environment variables and `.env` files are not used for credentials.
 
-Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), enable **Message Content Intent**, and invite it with the bot scope. Grant View Channel, Send Messages, and Read Message History in watched channels; grant Send Messages in Threads for thread processing. The bot requests Guilds, GuildMessages, and MessageContent gateway intents. Discord requires Message Content access for attachment fields ([Discord documentation](https://docs.discord.com/developers/events/gateway)).
+Create a bot named **SlopCop** in the [Discord Developer Portal](https://discord.com/developers/applications), enable **Message Content Intent**, and invite it with the bot scope. Grant View Channel, Send Messages, and Read Message History in watched channels; grant Send Messages in Threads for thread processing. The bot requests Guilds, GuildMessages, and MessageContent gateway intents. Discord requires Message Content access for attachment fields ([Discord documentation](https://docs.discord.com/developers/events/gateway)).
 
 The OpenAI organization must have access to the content provenance endpoint. A 404 is reported as unavailable access. Put the bot token in `discordToken` and the OpenAI key in `openaiApiKey`, or enter them through the masked setup wizard.
 
@@ -88,8 +90,8 @@ Smoke-test the tarball without publishing:
 
 ```sh
 npm pack
-npm install -g ./discord-provenance-detection-0.1.0.tgz
-discord-provenance --help
+npm install -g ./art0rz-slopcop-0.1.0.tgz
+slopcop --help
 ```
 
 ## Logging
