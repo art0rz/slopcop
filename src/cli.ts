@@ -9,7 +9,7 @@ import { createChecker } from './provenance.js';
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { config: { type: 'string', short: 'c' }, help: { type: 'boolean', short: 'h' }, setup: { type: 'boolean' } }, strict: true, allowPositionals: false });
   if (values.help) {
-    console.info('Usage: discord-provenance [--config <path.json>] [--setup]\nDefaults to ./config.json; missing configuration or credentials starts interactive setup.\nCredentials: discordToken and openaiApiKey in the JSON config.');
+    console.info('Usage: slopcop [--config <path.json>] [--setup]\nDefaults to ./config.json; missing configuration or credentials starts interactive setup.\nCredentials: discordToken and openaiApiKey in the JSON config.');
     return;
   }
   const { config, discordToken: token, openaiApiKey } = await prepareStartup({

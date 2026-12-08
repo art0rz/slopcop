@@ -135,7 +135,7 @@ export function createBot(config: Config, check: Checker, logger: Logger = conso
       stats.receiveDm();
       void (async () => {
         const send = (content: string) => message.reply({ content, allowedMentions: { parse: [], repliedUser: false } });
-        await send(`Hello! I am a bot that checks server images for supported OpenAI provenance signals and takes the moderation actions configured by the server operator. I’m online and operational.`);
+        await send(`Hello! I’m SlopCop. I check server images for supported OpenAI provenance signals and take the moderation actions configured by the server operator. I’m online and operational.`);
         await reportStats(client.guilds.cache.values(), message.author.id, stats, send, startedAt);
       })().catch(() => logger.warn(JSON.stringify({
         timestamp: new Date().toISOString(), event: 'dm_status_reply_failed',

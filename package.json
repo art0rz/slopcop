@@ -1,5 +1,5 @@
 {
-  "name": "discord-provenance-detection",
+  "name": "@art0rz/slopcop",
   "version": "0.1.0",
   "type": "module",
   "engines": {
@@ -40,8 +40,9 @@
     "vitest": "^5.0.0"
   },
   "packageManager": "pnpm@11.19.0",
-  "description": "Discord bot that checks image attachments for OpenAI content provenance signals",
+  "description": "SlopCop, a Discord bot that checks image attachments for content provenance signals",
   "bin": {
+    "slopcop": "./dist/cli.js",
     "discord-provenance": "./dist/cli.js"
   },
   "files": [
