@@ -1,5 +1,7 @@
 # SlopCop
 
+<img src="assets/slopcop.webp" alt="SlopCop, a neon-lit detective wearing a fedora and badge" width="320">
+
 SlopCop is a command-line Discord bot that checks new image attachments in accessible server channels using OpenAI's Content Provenance API and replies with a configurable detected or not-detected message.
 
 ## Global installation
